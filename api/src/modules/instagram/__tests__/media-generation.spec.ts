@@ -38,6 +38,28 @@ describe('generatePostAssets — imagem única (pipeline)', () => {
     expect(post.ai_generation_log.at(-1)).toMatchObject({ step: 'media', provider: 'gemini', items: 1, variations: 1, best_score: 40, cost: 3 });
   });
 
+  it('diversidade: duas gerações seguidas da mesma empresa, com a IA devolvendo a MESMA cena, saem com conceitos diferentes e a cena repetida é regerada', async () => {
+    const { w, s, gen } = setup();
+    const a = idea(w, { automation: 'publish' });
+    const b = idea(w, { automation: 'publish' });
+    await gen.generatePostAssets(WS_A, a.id);
+    const callsA = s.ai.json.mock.calls.length;
+    await gen.generatePostAssets(WS_A, b.id);
+    const ca = a.creative_brief.concept;
+    const cb = b.creative_brief.concept;
+    expect(ca).toBeTruthy();
+    expect(cb).toBeTruthy();
+    for (const k of ['peca', 'angulo', 'composicao', 'ambiente']) expect(cb[k]).not.toBe(ca[k]);
+    // o 2º prompt leva o conceito sorteado como obrigatório e a cena do 1º como proibida
+    const promptB = s.ai.json.mock.calls[callsA][1].prompt as string;
+    expect(promptB).toContain('CONCEITO OBRIGATÓRIO');
+    expect(promptB).toContain(cb.peca);
+    expect(promptB).toMatch(/NÃO repita/);
+    // IA devolveu cena idêntica à recente → uma regeração com aviso (e nunca mais que uma)
+    expect(s.ai.json.mock.calls.length - callsA).toBe(2);
+    expect(s.ai.json.mock.calls[callsA + 1][1].prompt).toMatch(/parecida demais/);
+  });
+
   it('automação "publish" dispensa aprovação (status ready); sem plano nem automação exige aprovação', async () => {
     const { w, gen } = setup();
     const auto = idea(w, { automation: 'publish' });

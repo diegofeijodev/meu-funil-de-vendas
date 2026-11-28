@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { Injectable, Logger } from '@nestjs/common';
 import { AiService } from '../ai/ai.service';
+import { Concept, memoryFromBriefs, pickConcept } from '../creative/diversity';
 import { buildVisualPrompt, providerPrompt, threadOf, VisualThread, withVisualThread } from '../creative/art-director';
 import { compareScores, passes, rebuildNote, scoreCreative } from '../creative/critic';
 import { composeCreative } from '../creative/compose';
@@ -561,6 +562,17 @@ export class MediaGenerationService {
         styleSubject(post.theme, post.hook, brief.prompt, ctx.product?.name),
       );
       const styleNotes = pick?.text ?? null;
+      // Diversidade: memória dos últimos criativos da empresa (conceito gravado + cena da direção de arte) e conceito sorteado pelo rodízio.
+      // Com ajuste pedido, reaproveita o conceito já gravado do post (o rodízio não gira de novo).
+      const recentBriefs = await this.prisma.ig_posts.findMany({
+        where: { workspace_id: workspaceId, id: { not: post.id }, format: { in: ['feed_image', 'feed_carousel', 'story_image'] } },
+        orderBy: { updated_at: 'desc' },
+        take: 40,
+        select: { creative_brief: true },
+      });
+      const memory = memoryFromBriefs(recentBriefs.map((r: any) => r.creative_brief ?? {}).filter((b: any) => b.concept || b.art_direction));
+      const concept: Concept = instructions && brief.concept ? (brief.concept as Concept) : pickConcept(memory.concepts, post.id);
+      const diversity = { concept, recentScenes: memory.scenes };
       const briefs: string[] = format === 'feed_carousel' ? (brief.slides?.length ? brief.slides : [base, base, base]).slice(0, 10) : [base];
       const artBrief = (userPrompt: string, i: number) => ({
         workspaceId,
@@ -579,6 +591,7 @@ export class MediaGenerationService {
         adjust: instructions ?? null,
         previousPrompt: instructions ? (brief.visual_prompt ?? null) : null,
         slide: format === 'feed_carousel' ? { index: i, total: briefs.length } : null,
+        diversity,
       });
       // Prompt editado pelo usuário (sem novo ajuste) vale para o post de mídia única.
       // Prompts antigos em inglês não devem continuar sendo enviados ao gerador.
@@ -603,6 +616,7 @@ export class MediaGenerationService {
         art_direction: ads[0],
         art_directions: format === 'feed_carousel' ? ads : undefined,
         visual_prompt: ads[0]!.prompt_final,
+        ...(override && brief.art_direction ? {} : { concept }),
         ...(thread ? { visual_thread: thread } : {}),
       };
       // Direção escrita à mão (override + art_direction guardada) não passa pelo diretor: sem registro (P6).

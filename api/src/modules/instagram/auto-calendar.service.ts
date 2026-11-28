@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { notFound, UserError } from '../media/user-error';
+import { editorialAngle, mostSimilar, postText, THEME_SIMILARITY_MAX } from '../creative/diversity';
 import { strategyBrief } from '../strategist/strategist.prompt';
 import { StrategistService } from '../strategist/strategist.service';
 import { ContentService } from './content.service';
@@ -333,6 +334,7 @@ export class AutoCalendarService {
     // Evita repetir temas: últimos posts da empresa + os já criados nesta programação.
     const recent = await this.prisma.ig_posts.findMany({ where: { workspace_id: run.workspace_id, theme: { not: null } }, orderBy: { created_at: 'desc' }, take: 40, select: { theme: true } });
     const used = [...new Set(recent.map((r) => r.theme as string))];
+    const angleOffset = recent.length;
     const prompt = [
       'Você é a estrategista de conteúdo sênior de uma agência de marketing no Brasil. Escreva em português do Brasil.',
       'Escreva o conteúdo de Instagram de CADA horário abaixo. Data, horário e formato já estão definidos: não mude.',
@@ -346,14 +348,15 @@ export class AutoCalendarService {
       campaign ? `CAMPANHA LIGADA: ${JSON.stringify(campaign)}` : '',
       'PROIBIDO: falar de outro negócio ou de temas fora do segmento da marca; inventar preço, promoção ou número fora dos produtos/DNA; usar palavras proibidas da marca; CTA fora da lista de CTAs da estratégia.',
       DATE_RULES,
-      used.length ? `Temas já usados (não repita): ${JSON.stringify(used.slice(0, 40))}.` : '',
+      used.length ? `Temas já usados (não repita, nem com outras palavras): ${JSON.stringify(used.slice(0, 40))}.` : '',
+      'DIVERSIDADE: dois horários nunca podem ter o mesmo tema, a mesma manchete nem o mesmo gancho; image_prompt descreve uma cena diferente por horário (assunto, ambiente e enquadramento) e nunca repete o tema como descrição.',
       'Guia por formato:',
       ...Object.entries(FORMAT_GUIDE).map(([k, v]) => `- ${k}: ${v}.`),
       "Campos: index, theme, pillar (um dos pilares da estratégia), persona, product_name (nome exato do produto citado ou vazio), funnel_stage (atracao|consideracao|conversao), objective_link (uma frase ligando o post ao objetivo), hook, headline (até 7 palavras, sem hashtags), caption (com quebras de linha), hashtags (array JSON de 10 a 15 strings sem #, ex.: ['valinhos','choppgelado']), cta (um dos CTAs da estratégia), image_prompt (briefing visual em português do que aparece, SEM texto na imagem), slides (só carrossel, senão vazio).",
       'HORÁRIOS (data real, fuso America/Sao_Paulo):',
       ...slots.map(
         (sl) =>
-          `- index ${sl.index}: ${fullDate(sl.at)} · ${sl.format}${fixes.get(sl.index) ? ` · REFAÇA, reprovado antes por: ${fixes.get(sl.index)}` : ''}${
+          `- index ${sl.index}: ${fullDate(sl.at)} · ${sl.format} · ÂNGULO DA PAUTA (obrigatório, cada horário tem um diferente): ${editorialAngle(sl.index, angleOffset)}${fixes.get(sl.index) ? ` · REFAÇA, reprovado antes por: ${fixes.get(sl.index)}` : ''}${
             previous.get(sl.index) ? ` · VERSÃO REPROVADA (reescreva corrigindo o motivo; mantenha o que não foi criticado): ${JSON.stringify(previous.get(sl.index))}` : ''
           }`,
       ),
@@ -372,6 +375,9 @@ export class AutoCalendarService {
     const final = new Map<number, { p: any; verdict: Verdict | null; attempts: number; provider: string; issues: string[] }>();
     let pending = slots;
     const fixes = new Map<number, string>();
+    // Repetição: contra os temas recentes da empresa e entre os horários deste lote (o primeiro fica, os parecidos são refeitos).
+    const recentRows = await this.prisma.ig_posts.findMany({ where: { workspace_id: run.workspace_id, theme: { not: null } }, orderBy: { created_at: 'desc' }, take: 40, select: { theme: true, hook: true, creative_brief: true } });
+    const recentTexts = recentRows.map((r: any) => postText({ theme: r.theme, hook: r.hook, headline: r.creative_brief?.headline })).filter(Boolean);
     // Gera, valida e regera só os reprovados (até 2 novas tentativas).
     for (let attempt = 0; attempt < 3 && pending.length; attempt++) {
       await keep();
@@ -390,6 +396,7 @@ export class AutoCalendarService {
         }),
       });
       const next: Slot[] = [];
+      const taken: string[] = slots.filter((x) => !pending.includes(x) && final.get(x.index)).map((x) => postText({ theme: asText(final.get(x.index)!.p?.theme), headline: asText(final.get(x.index)!.p?.headline), hook: asText(final.get(x.index)!.p?.hook) }));
       for (const sl of pending) {
         const p = r.items.get(sl.index);
         const v = verdicts.get(sl.index) ?? null;
@@ -400,6 +407,14 @@ export class AutoCalendarService {
         if (!p || (v && !v.aprovado)) {
           fixes.set(sl.index, v?.motivo || 'conteúdo ausente');
           next.push(sl);
+        } else {
+          const text = postText({ theme: asText(p.theme), headline: asText(p.headline), hook: asText(p.hook) });
+          const dup = text ? mostSimilar(text, [...recentTexts, ...taken]) : null;
+          // Última tentativa: aceita (repetição nunca vira reprovação nem pula o horário).
+          if (dup && dup.score >= THEME_SIMILARITY_MAX && attempt < 2) {
+            fixes.set(sl.index, `pauta repetida: parecida com "${dup.other.slice(0, 90)}". Troque o assunto e o ângulo`);
+            next.push(sl);
+          } else if (text) taken.push(text);
         }
       }
       pending = next;

@@ -119,6 +119,25 @@ describe('fillAutoRun (estrategista em lotes, lock de 240 s)', () => {
     expect(await auto.fillAutoRun(r2.id)).toMatchObject({ busy: false, filled: 1, done: true });
   });
 
+  it('diversidade: dois horários com a mesma pauta no lote → o repetido é refeito com o aviso; na última tentativa aceita (nunca pula nem reprova)', async () => {
+    const { w, s, auto } = setup();
+    const r = run(w, plan(w), { slots: [slotAt(600, 0), slotAt(660, 1)] });
+    const item = (index: number, theme: string) => ({ index, theme, hook: 'Gancho', headline: theme, caption: 'L', hashtags: ['a'], cta: 'CTA', image_prompt: 'cena', slides: [] });
+    let call = 0;
+    s.aiJson['ig_auto_calendar'] = () => {
+      call++;
+      // 1ª rodada: os dois iguais. Depois do aviso, o 2º vem diferente.
+      return call === 1 ? { posts: [item(0, 'Prato do dia de strogonoff'), item(1, 'Prato do dia de strogonoff')] } : { posts: [item(1, 'Happy hour com chopp gelado e música')] };
+    };
+    await auto.fillAutoRun(r.id);
+    const rows = w.t['ig_posts']!.rows;
+    expect(rows.map((x: any) => x.theme)).toEqual(['Prato do dia de strogonoff', 'Happy hour com chopp gelado e música']);
+    const second = aiPosts(s)[1]![1].prompt as string;
+    expect(second).toContain('pauta repetida');
+    expect(second).toContain('ÂNGULO DA PAUTA');
+    expect(rows.every((x: any) => x.status === 'idea')).toBe(true);
+  });
+
   it('o lock (240 s) é maior que o timeout da IA (180 s); se outro lote avançou a programação no meio, o resultado atrasado não sobrescreve', async () => {
     const { w, s, auto } = setup();
     const r = run(w, plan(w), { slots: [slotAt(600, 0), slotAt(660, 1)] });
