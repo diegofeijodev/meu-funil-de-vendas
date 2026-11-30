@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { notFound, UserError } from '../media/user-error';
-import { editorialAngle, mostSimilar, postText, THEME_SIMILARITY_MAX } from '../creative/diversity';
+import { angleOffsetFor, editorialAngle, mostSimilar, postText, THEME_SIMILARITY_MAX } from '../creative/diversity';
 import { strategyBrief } from '../strategist/strategist.prompt';
 import { StrategistService } from '../strategist/strategist.service';
 import { ContentService } from './content.service';
@@ -328,13 +328,15 @@ export class AutoCalendarService {
     ctx: RunCtx,
     fixes: Map<number, string>,
     previous: Map<number, Record<string, unknown>> = new Map(),
+    // Reescrita de post reprovado: corrige só o motivo e mantém o resto; ângulo de pauta obrigatório trocaria gancho e arte.
+    withAngles = true,
   ) {
     const { plan, brand, products, personas, objective, campaign } = ctx;
     const strategy = run.strategy as unknown as RunStrategy;
     // Evita repetir temas: últimos posts da empresa + os já criados nesta programação.
     const recent = await this.prisma.ig_posts.findMany({ where: { workspace_id: run.workspace_id, theme: { not: null } }, orderBy: { created_at: 'desc' }, take: 40, select: { theme: true } });
     const used = [...new Set(recent.map((r) => r.theme as string))];
-    const angleOffset = recent.length;
+    const angleOffset = angleOffsetFor(run.id);
     const prompt = [
       'Você é a estrategista de conteúdo sênior de uma agência de marketing no Brasil. Escreva em português do Brasil.',
       'Escreva o conteúdo de Instagram de CADA horário abaixo. Data, horário e formato já estão definidos: não mude.',
@@ -356,7 +358,7 @@ export class AutoCalendarService {
       'HORÁRIOS (data real, fuso America/Sao_Paulo):',
       ...slots.map(
         (sl) =>
-          `- index ${sl.index}: ${fullDate(sl.at)} · ${sl.format} · ÂNGULO DA PAUTA (obrigatório, cada horário tem um diferente): ${editorialAngle(sl.index, angleOffset)}${fixes.get(sl.index) ? ` · REFAÇA, reprovado antes por: ${fixes.get(sl.index)}` : ''}${
+          `- index ${sl.index}: ${fullDate(sl.at)} · ${sl.format} · ${withAngles ? ` · ÂNGULO DA PAUTA (obrigatório, cada horário tem um diferente): ${editorialAngle(sl.index, angleOffset)}` : ''}${fixes.get(sl.index) ? ` · REFAÇA, reprovado antes por: ${fixes.get(sl.index)}` : ''}${
             previous.get(sl.index) ? ` · VERSÃO REPROVADA (reescreva corrigindo o motivo; mantenha o que não foi criticado): ${JSON.stringify(previous.get(sl.index))}` : ''
           }`,
       ),
@@ -375,6 +377,8 @@ export class AutoCalendarService {
     const final = new Map<number, { p: any; verdict: Verdict | null; attempts: number; provider: string; issues: string[] }>();
     let pending = slots;
     const fixes = new Map<number, string>();
+    // Última versão APROVADA de cada horário: se o refazer por repetição só trouxer reprovação, volta a ela (repetição nunca vira reprovação).
+    const approved = new Map<number, { p: any; verdict: Verdict | null; attempts: number; provider: string; issues: string[] }>();
     // Repetição: contra os temas recentes da empresa e entre os horários deste lote (o primeiro fica, os parecidos são refeitos).
     const recentRows = await this.prisma.ig_posts.findMany({ where: { workspace_id: run.workspace_id, theme: { not: null } }, orderBy: { created_at: 'desc' }, take: 40, select: { theme: true, hook: true, creative_brief: true } });
     const recentTexts = recentRows.map((r: any) => postText({ theme: r.theme, hook: r.hook, headline: r.creative_brief?.headline })).filter(Boolean);
@@ -408,6 +412,7 @@ export class AutoCalendarService {
           fixes.set(sl.index, v?.motivo || 'conteúdo ausente');
           next.push(sl);
         } else {
+          approved.set(sl.index, final.get(sl.index)!);
           const text = postText({ theme: asText(p.theme), headline: asText(p.headline), hook: asText(p.hook) });
           const dup = text ? mostSimilar(text, [...recentTexts, ...taken]) : null;
           // Última tentativa: aceita (repetição nunca vira reprovação nem pula o horário).
@@ -418,6 +423,11 @@ export class AutoCalendarService {
         }
       }
       pending = next;
+    }
+    // Horário aprovado antes, refeito por repetição e depois reprovado ou vazio: fica a versão aprovada.
+    for (const [index, ok] of approved) {
+      const f = final.get(index);
+      if (!f || !f.p || !Object.keys(f.p).length || (f.verdict && !f.verdict.aprovado) || f.issues.some((i) => i.startsWith('a IA não devolveu'))) final.set(index, ok);
     }
     const rows: Prisma.ig_postsCreateManyInput[] = slots.map((sl) => {
       const f = final.get(sl.index)!;
@@ -544,7 +554,7 @@ export class AutoCalendarService {
         await lease.renew();
         const previous = { tema: post.theme, gancho: post.hook, headline: brief['headline'] ?? null, legenda: post.caption, cta: post.cta };
         const slot: Slot = { index: 0, at, format: post.format as IgFormat, kind: String(post.format).startsWith('story') ? 'story' : 'main' };
-        ({ items, provider } = await this.askPosts(run, [slot], ctx, new Map([[0, reason]]), new Map([[0, previous]])));
+        ({ items, provider } = await this.askPosts(run, [slot], ctx, new Map([[0, reason]]), new Map([[0, previous]]), false));
       } catch (e) {
         if (e instanceof PublishClaimLost) throw e;
         // IA fora do ar / sem crédito: não gasta tentativa; o próximo tick tenta de novo.

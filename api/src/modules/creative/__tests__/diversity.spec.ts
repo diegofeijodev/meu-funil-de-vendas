@@ -1,4 +1,4 @@
-import { ANGULOS, AMBIENTES, COMPOSICOES, PECAS, Concept, MEMORY, conceptPrompt, memoryFromBriefs, mostSimilar, pickConcept, similarity, SCENE_SIMILARITY_MAX } from '../diversity';
+import { angleOffsetFor, ANGULOS_EDITORIAIS, ANGULOS, AMBIENTES, COMPOSICOES, PECAS, Concept, MEMORY, conceptPrompt, memoryFromBriefs, mostSimilar, pickConcept, similarity, SCENE_SIMILARITY_MAX } from '../diversity';
 
 const same = (a: Concept, b: Concept) => a.peca === b.peca || a.angulo === b.angulo || a.composicao === b.composicao || a.ambiente === b.ambiente;
 
@@ -51,5 +51,14 @@ describe('memória e prompt', () => {
     expect(t).toContain(c.peca);
     expect(t).toContain('NÃO repita');
     expect(t).toContain('cena recente A');
+  });
+});
+
+describe('angleOffsetFor — deslocamento da sequência de ângulos', () => {
+  it('é estável para a mesma programação, fica dentro da lista e muda de uma programação para outra', () => {
+    expect(angleOffsetFor('run-a')).toBe(angleOffsetFor('run-a'));
+    const offsets = Array.from({ length: 30 }, (_, i) => angleOffsetFor(`run-${i}`));
+    expect(offsets.every((o) => Number.isInteger(o) && o >= 0 && o < ANGULOS_EDITORIAIS.length)).toBe(true);
+    expect(new Set(offsets).size).toBeGreaterThan(3);
   });
 });

@@ -138,6 +138,31 @@ describe('fillAutoRun (estrategista em lotes, lock de 240 s)', () => {
     expect(rows.every((x: any) => x.status === 'idea')).toBe(true);
   });
 
+  it('diversidade: horário APROVADO refeito por repetição e reprovado nas novas tentativas volta à versão aprovada (nunca vira needs_review)', async () => {
+    const { w, s, auto } = setup();
+    const r = run(w, plan(w), { slots: [slotAt(600, 0), slotAt(660, 1)] });
+    const item = (index: number, theme: string) => ({ index, theme, hook: 'Gancho ' + theme, headline: theme, caption: 'L', hashtags: ['a'], cta: 'CTA', image_prompt: 'cena', slides: [] });
+    let call = 0;
+    s.aiJson['ig_auto_calendar'] = () => {
+      call++;
+      return call === 1
+        ? { posts: [item(0, 'Prato do dia de strogonoff'), item(1, 'Prato do dia de strogonoff')] }
+        : { posts: [item(1, `Happy hour com chopp gelado número ${call}`)] };
+    };
+    let reviews = 0;
+    s.aiJson['ig_post_review'] = (req: any) => {
+      reviews++;
+      // 1ª rodada: os dois aprovados (o 1 é repetido e volta). Nas demais, o validador reprova o refeito.
+      return { results: reviews === 1 ? [{ index: 0, aprovado: true, nota_0_10: 9, motivo: 'ok' }, { index: 1, aprovado: true, nota_0_10: 8, motivo: 'ok' }] : [{ index: 1, aprovado: false, nota_0_10: 2, motivo: 'CTA fora da lista' }] };
+    };
+    await auto.fillAutoRun(r.id);
+    const rows = w.t['ig_posts']!.rows;
+    expect(call).toBe(3);
+    expect(rows[1]).toMatchObject({ theme: 'Prato do dia de strogonoff', status: 'idea' });
+    expect(rows[1].review_reason).toBeNull();
+    expect(rows[1].ai_generation_log[0].review).toMatchObject({ aprovado: true, nota: 8 });
+  });
+
   it('o lock (240 s) é maior que o timeout da IA (180 s); se outro lote avançou a programação no meio, o resultado atrasado não sobrescreve', async () => {
     const { w, s, auto } = setup();
     const r = run(w, plan(w), { slots: [slotAt(600, 0), slotAt(660, 1)] });
@@ -1091,6 +1116,8 @@ describe('A2 — reescrita do post reprovado (modo "publish")', () => {
     expect(prompt).toContain('VERSÃO REPROVADA (reescreva corrigindo o motivo; mantenha o que não foi criticado): {"tema":"Velho","gancho":"Gancho velho","headline":"Manchete velha","legenda":"Legenda velha","cta":"CTA"}');
     expect(prompt).toMatch(/2\. ESTRATÉGIA APROVADA: .*"mensagem_central":"Almoço rápido e gostoso"/);
     expect(prompt).toContain('Coerência com a data');
+    // Reescrita só corrige o motivo: sem ângulo de pauta obrigatório (ele faria a IA trocar gancho e headline e perder a arte).
+    expect(prompt).not.toContain('ÂNGULO DA PAUTA');
   });
 
   it('com mídia e o mesmo gancho/headline: volta "ready" mantendo a mídia; headline mudou: mídia descartada e volta "idea"', async () => {

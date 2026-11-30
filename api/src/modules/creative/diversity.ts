@@ -179,5 +179,11 @@ export const ANGULOS_EDITORIAIS = [
 /** Ângulo do horário `index`; `offset` (ex.: quantos posts a empresa já tem) faz a sequência não recomeçar sempre do mesmo. */
 export const editorialAngle = (index: number, offset: number): string => ANGULOS_EDITORIAIS[(index + offset) % ANGULOS_EDITORIAIS.length]!;
 
+/**
+ * Deslocamento da sequência de ângulos por programação (hash do id): estável entre os lotes da mesma programação e diferente
+ * entre programações. (Contar os posts recentes travava em 40 — o limite da consulta — e toda programação recomeçava igual.)
+ */
+export const angleOffsetFor = (seed: string): number => hash(seed) % ANGULOS_EDITORIAIS.length;
+
 export const postText = (p: { theme?: unknown; headline?: unknown; hook?: unknown } | null | undefined): string =>
   [p?.theme, p?.headline, p?.hook].filter((x) => typeof x === 'string' && x).join(' ');
