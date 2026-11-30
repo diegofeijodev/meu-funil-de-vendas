@@ -98,7 +98,7 @@ export type ArtBrief = {
   /** Notas de estilo das referências (Fatias 5/6): só TEXTO — o pixel da referência nunca vem para cá. */
   styleNotes?: string | null;
   /** Diversidade: conceito sorteado pelo rodízio (obrigatório) + cenas das últimas peças da marca (proibidas de repetir). */
-  diversity?: { concept: Concept; recentScenes: string[] } | null;
+  diversity?: { concept: Concept; recentScenes: string[]; /** Slides 2+ de carrossel: só tipo de peça e ambiente; ângulo e composição variam por slide. */ sharedOnly?: boolean } | null;
 };
 
 export async function buildVisualPrompt(ai: AiService, b: ArtBrief): Promise<ArtDirection> {
@@ -148,7 +148,7 @@ export async function buildVisualPrompt(ai: AiService, b: ArtBrief): Promise<Art
     }),
     b.strategy ? `CONCEITO DA ESTRATÉGIA (traduza em cena visual concreta; nunca escreva estes textos na imagem): ${JSON.stringify(b.strategy)}` : '',
     b.styleNotes ?? '',
-    b.diversity ? conceptPrompt(b.diversity.concept, b.diversity.recentScenes) : '',
+    b.diversity ? conceptPrompt(b.diversity.concept, b.diversity.recentScenes, b.diversity.sharedOnly) : '',
     b.context
       ? `CONTEXTO DO POST (traduza em cena visual concreta — produto, público, momento do funil, data e estação; nunca escreva estes textos na imagem): ${JSON.stringify(contextForPrompt(b.context))}`
       : '',
@@ -167,13 +167,21 @@ export async function buildVisualPrompt(ai: AiService, b: ArtBrief): Promise<Art
   const recent = b.diversity?.recentScenes ?? [];
   const first = recent.length ? mostSimilar(sceneText(json), recent) : null;
   if (first && first.score >= SCENE_SIMILARITY_MAX) {
-    const again = await ai.json<ArtDirection>(b.workspaceId, {
-      prompt: `${prompt}\nATENÇÃO: sua cena anterior ficou parecida demais com uma peça recente ("${first.other.slice(0, 120)}"). Troque o assunto, o enquadramento e o ambiente, seguindo o CONCEITO OBRIGATÓRIO.`,
-      schema: ART_SCHEMA,
-      name: 'art_direction',
-    });
-    const second = mostSimilar(sceneText(again), recent);
-    if (second && second.score <= first.score) json = again;
+    // A regeração é opcional: se a chamada falhar (timeout, 429, formato) ou vier vazia/parcial, fica a 1ª direção válida.
+    let again: ArtDirection | null = null;
+    try {
+      again = await ai.json<ArtDirection>(b.workspaceId, {
+        prompt: `${prompt}\nATENÇÃO: sua cena anterior ficou parecida demais com uma peça recente ("${first.other.slice(0, 120)}"). Troque o assunto, o enquadramento e o ambiente, seguindo o CONCEITO OBRIGATÓRIO.`,
+        schema: ART_SCHEMA,
+        name: 'art_direction',
+      });
+    } catch {
+      again = null;
+    }
+    if (again && String(again.prompt_final ?? '').trim() && sceneText(again).trim()) {
+      const second = mostSimilar(sceneText(again), recent);
+      if (second && second.score <= first.score) json = again;
+    }
   }
   const forb = [...listField(vs.elementos_proibidos), ...contextProhibitions(b.context)].join(', ');
   const negative = [json.negative || BASE_NEGATIVE, forb].filter(Boolean).join(', ');

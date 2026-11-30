@@ -563,7 +563,8 @@ export class MediaGenerationService {
       );
       const styleNotes = pick?.text ?? null;
       // Diversidade: memória dos últimos criativos da empresa (conceito gravado + cena da direção de arte) e conceito sorteado pelo rodízio.
-      // Com ajuste pedido, reaproveita o conceito já gravado do post (o rodízio não gira de novo).
+      // Com ajuste pedido, reaproveita o conceito já gravado do post (o rodízio não gira de novo). Post antigo, sem conceito
+      // gravado, com ajuste: nenhum conceito novo (o ajuste vale sobre o prompt anterior, não vira peça nova).
       const recentBriefs = await this.prisma.ig_posts.findMany({
         where: { workspace_id: workspaceId, id: { not: post.id }, format: { in: ['feed_image', 'feed_carousel', 'story_image'] } },
         orderBy: { updated_at: 'desc' },
@@ -571,8 +572,11 @@ export class MediaGenerationService {
         select: { creative_brief: true },
       });
       const memory = memoryFromBriefs(recentBriefs.map((r: any) => r.creative_brief ?? {}).filter((b: any) => b.concept || b.art_direction));
-      const concept: Concept = instructions && brief.concept ? (brief.concept as Concept) : pickConcept(memory.concepts, post.id);
-      const diversity = { concept, recentScenes: memory.scenes };
+      const adjustWithoutConcept = !!instructions && !brief.concept;
+      // Título aplicado no topo (padrão de quem tem headline) ou carrossel: sem composição que sangra as bordas.
+      const titleOnTop = format === 'feed_carousel' || (brief.layout ?? (brief.headline ? 'titulo_topo' : 'limpo')) === 'titulo_topo';
+      const concept: Concept | null = adjustWithoutConcept ? null : instructions && brief.concept ? (brief.concept as Concept) : pickConcept(memory.concepts, post.id, { forTitle: titleOnTop });
+      const diversity = concept ? { concept, recentScenes: memory.scenes } : null;
       const briefs: string[] = format === 'feed_carousel' ? (brief.slides?.length ? brief.slides : [base, base, base]).slice(0, 10) : [base];
       const artBrief = (userPrompt: string, i: number) => ({
         workspaceId,
@@ -591,7 +595,8 @@ export class MediaGenerationService {
         adjust: instructions ?? null,
         previousPrompt: instructions ? (brief.visual_prompt ?? null) : null,
         slide: format === 'feed_carousel' ? { index: i, total: briefs.length } : null,
-        diversity,
+        // Carrossel: o conceito inteiro vale no slide 1; nos demais só peça e ambiente (ângulo e composição variam).
+        diversity: diversity && format === 'feed_carousel' && i > 0 ? { ...diversity, sharedOnly: true } : diversity,
       });
       // Prompt editado pelo usuário (sem novo ajuste) vale para o post de mídia única.
       // Prompts antigos em inglês não devem continuar sendo enviados ao gerador.
@@ -616,7 +621,7 @@ export class MediaGenerationService {
         art_direction: ads[0],
         art_directions: format === 'feed_carousel' ? ads : undefined,
         visual_prompt: ads[0]!.prompt_final,
-        ...(override && brief.art_direction ? {} : { concept }),
+        ...(override && brief.art_direction || !concept ? {} : { concept }),
         ...(thread ? { visual_thread: thread } : {}),
       };
       // Direção escrita à mão (override + art_direction guardada) não passa pelo diretor: sem registro (P6).

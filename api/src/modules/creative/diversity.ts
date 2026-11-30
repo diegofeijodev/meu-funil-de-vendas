@@ -92,10 +92,13 @@ function leastRecent<T extends string>(options: readonly T[], used: (T | undefin
   return [...options].sort((a, b) => score(a) - score(b) || hash(seed + a) - hash(seed + b))[0]!;
 }
 
-export function pickConcept(history: Partial<Concept>[], seed: string, opts: { rotateLayout?: boolean } = {}): Concept {
+/** Composições que brigam com o título aplicado no topo da arte (o título cobriria o assunto). */
+export const COMPOSICOES_SEM_TITULO = ['enquadramento bem fechado, assunto sangrando as bordas'];
+
+export function pickConcept(history: Partial<Concept>[], seed: string, opts: { rotateLayout?: boolean; forTitle?: boolean } = {}): Concept {
   const h = history.slice(0, MEMORY);
   const pick = (axis: ConceptAxis) =>
-    leastRecent(OPTIONS[axis], h.map((c) => c[axis] as string | undefined), `${seed}:${axis}`);
+    leastRecent(axis === 'composicao' && opts.forTitle ? COMPOSICOES.filter((c) => !COMPOSICOES_SEM_TITULO.includes(c)) : OPTIONS[axis], h.map((c) => c[axis] as string | undefined), `${seed}:${axis}`);
   // Layout só gira quando pedido: `cta_rodape` mostra só a chamada (sem a manchete), então a produção automática não o usa.
   const layout = opts.rotateLayout ? leastRecent(LAYOUTS, h.map((c) => c.layout), `${seed}:layout`) : undefined;
   return { peca: pick('peca'), angulo: pick('angulo'), composicao: pick('composicao'), ambiente: pick('ambiente'), ...(layout ? { layout } : {}) };
@@ -154,10 +157,12 @@ export function memoryFromBriefs(briefs: Record<string, any>[]): Memory {
 }
 
 /** Texto do prompt do diretor de arte: o conceito é obrigatório e as cenas recentes são proibidas. Marca, paleta e fotografia real não mudam. */
-export function conceptPrompt(c: Concept, recentScenes: string[]): string {
+export function conceptPrompt(c: Concept, recentScenes: string[], sharedOnly = false): string {
   const recent = recentScenes.slice(0, 6).map((s) => `- ${s.slice(0, 160)}`);
   return [
-    `CONCEITO OBRIGATÓRIO DESTA PEÇA (sorteado para variar em relação às últimas da marca; siga): tipo de peça = ${c.peca}; ângulo = ${c.angulo}; composição = ${c.composicao}; ambiente e luz = ${c.ambiente}.`,
+    sharedOnly
+      ? `CONCEITO OBRIGATÓRIO DESTA PEÇA (o mesmo do carrossel; siga): tipo de peça = ${c.peca}; ambiente e luz = ${c.ambiente}. Neste slide varie o ângulo e o enquadramento em relação aos outros slides do carrossel.`
+      : `CONCEITO OBRIGATÓRIO DESTA PEÇA (sorteado para variar em relação às últimas da marca; siga): tipo de peça = ${c.peca}; ângulo = ${c.angulo}; composição = ${c.composicao}; ambiente e luz = ${c.ambiente}.`,
     'Mantenha a paleta, o estilo fotográfico realista e o produto do guia da marca; varie o ambiente, o enquadramento e o assunto. Deixe o terço superior do quadro calmo, sem detalhes, para o título aplicado depois.',
     recent.length ? `CENAS DAS ÚLTIMAS PEÇAS DESTA MARCA (NÃO repita assunto, enquadramento nem ambiente):\n${recent.join('\n')}` : '',
   ]

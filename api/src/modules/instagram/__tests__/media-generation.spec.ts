@@ -60,6 +60,40 @@ describe('generatePostAssets — imagem única (pipeline)', () => {
     expect(s.ai.json.mock.calls[callsA + 1][1].prompt).toMatch(/parecida demais/);
   });
 
+  it('ajuste num post antigo (sem conceito gravado): NÃO sorteia conceito obrigatório novo e não grava um; com conceito gravado, reaproveita', async () => {
+    const { w, s, gen } = setup();
+    const old = idea(w, { creative_brief: { prompt: 'x', visual_prompt: 'prompt anterior', art_direction: { ...ART } } });
+    await gen.generatePostAssets(WS_A, old.id, 'auto', 'deixe o fundo mais claro');
+    const p1 = s.ai.json.mock.calls[0][1].prompt as string;
+    expect(p1).toContain('AJUSTE PEDIDO (aplique com prioridade): deixe o fundo mais claro');
+    expect(p1).not.toContain('CONCEITO OBRIGATÓRIO');
+    expect(old.creative_brief.concept).toBeUndefined();
+    const gravado = { peca: 'PECA-GRAVADA', angulo: 'ang', composicao: 'comp', ambiente: 'amb' };
+    const novo = idea(w, { creative_brief: { prompt: 'x', visual_prompt: 'anterior', concept: gravado } });
+    await gen.generatePostAssets(WS_A, novo.id, 'auto', 'mais luz');
+    const p2 = s.ai.json.mock.calls[s.ai.json.mock.calls.length - 1][1].prompt as string;
+    expect(p2).toContain('PECA-GRAVADA');
+    expect(novo.creative_brief.concept).toEqual(gravado);
+  });
+
+  it('carrossel: só o slide 1 recebe ângulo e composição obrigatórios; os demais variam o enquadramento (e o conceito não leva "sangrando as bordas" com título no topo)', async () => {
+    const { w, s, gen } = setup();
+    const post = idea(w, { format: 'feed_carousel', creative_brief: { prompt: 'base', slides: ['s1', 's2', 's3'], compose: false, headline: 'Manchete' } });
+    await gen.generatePostAssets(WS_A, post.id);
+    const prompts = s.ai.json.mock.calls.map((c: any) => c[1].prompt as string).filter((t) => t.includes('CONCEITO OBRIGATÓRIO'));
+    expect(prompts.length).toBeGreaterThanOrEqual(3);
+    const c = post.creative_brief.concept;
+    expect(prompts[0]).toContain(`ângulo = ${c.angulo}`);
+    expect(prompts[0]).toContain(`composição = ${c.composicao}`);
+    for (const t of prompts.slice(1)) {
+      expect(t).toContain(`tipo de peça = ${c.peca}`);
+      expect(t).not.toContain(`ângulo = ${c.angulo}`);
+      expect(t).not.toContain(`composição = ${c.composicao}`);
+      expect(t).toMatch(/varie o ângulo e o enquadramento/);
+    }
+    expect(c.composicao).not.toContain('sangrando as bordas');
+  });
+
   it('automação "publish" dispensa aprovação (status ready); sem plano nem automação exige aprovação', async () => {
     const { w, gen } = setup();
     const auto = idea(w, { automation: 'publish' });

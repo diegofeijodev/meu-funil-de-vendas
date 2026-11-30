@@ -1,4 +1,4 @@
-import { angleOffsetFor, ANGULOS_EDITORIAIS, ANGULOS, AMBIENTES, COMPOSICOES, PECAS, Concept, MEMORY, conceptPrompt, memoryFromBriefs, mostSimilar, pickConcept, similarity, SCENE_SIMILARITY_MAX } from '../diversity';
+import { COMPOSICOES_SEM_TITULO, angleOffsetFor, ANGULOS_EDITORIAIS, ANGULOS, AMBIENTES, COMPOSICOES, PECAS, Concept, MEMORY, conceptPrompt, memoryFromBriefs, mostSimilar, pickConcept, similarity, SCENE_SIMILARITY_MAX } from '../diversity';
 
 const same = (a: Concept, b: Concept) => a.peca === b.peca || a.angulo === b.angulo || a.composicao === b.composicao || a.ambiente === b.ambiente;
 
@@ -60,5 +60,13 @@ describe('angleOffsetFor — deslocamento da sequência de ângulos', () => {
     const offsets = Array.from({ length: 30 }, (_, i) => angleOffsetFor(`run-${i}`));
     expect(offsets.every((o) => Number.isInteger(o) && o >= 0 && o < ANGULOS_EDITORIAIS.length)).toBe(true);
     expect(new Set(offsets).size).toBeGreaterThan(3);
+  });
+});
+
+describe('pickConcept com título no topo', () => {
+  it('nunca sorteia composição que sangra as bordas e esconde o assunto sob o título', () => {
+    for (let i = 0; i < 40; i++) {
+      expect(COMPOSICOES_SEM_TITULO).not.toContain(pickConcept([], `p${i}`, { forTitle: true }).composicao);
+    }
   });
 });

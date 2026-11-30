@@ -1,5 +1,6 @@
 jest.setTimeout(60_000);
 
+import { sceneText, SCENE_SIMILARITY_MAX } from '../diversity';
 import { ImageService } from '../../media/image.service';
 import { BASE_NEGATIVE, buildVisualPrompt, PHYSICS_RULE, providerPrompt, threadOf, withVisualThread } from '../art-director';
 import { compareScores, MIN_DEFECTS, MIN_SCORE, passes, rebuildNote, scoreCreative } from '../critic';
@@ -50,6 +51,29 @@ describe('diretor de arte', () => {
     expect((ai.json.mock.calls[0] as any)[1].prompt).toContain('Composição para 1:1');
     const empty = { json: jest.fn(async () => ({ ...ART, prompt_final: '   ' })) };
     await expect(buildVisualPrompt(empty as any, brief())).rejects.toThrow('O diretor de arte não devolveu o prompt.');
+  });
+
+  describe('regeração por semelhança é opcional (a 1ª direção válida nunca se perde)', () => {
+    const diversity = { concept: { peca: 'p', angulo: 'a', composicao: 'c', ambiente: 'm' }, recentScenes: [sceneText(ART)] };
+    it('a 2ª chamada falha (timeout, 429): fica a 1ª direção, sem derrubar o post', async () => {
+      const ai = { json: jest.fn().mockResolvedValueOnce(ART).mockRejectedValueOnce(new Error('timeout 180s')) };
+      const ad = await buildVisualPrompt(ai as any, brief({ diversity }));
+      expect(ai.json).toHaveBeenCalledTimes(2);
+      expect(ad.prompt_final).toBe(ART.prompt_final);
+    });
+    it('a 2ª resposta vem vazia ({} ou parcial): não substitui a 1ª', async () => {
+      const ai = { json: jest.fn().mockResolvedValueOnce(ART).mockResolvedValueOnce({}) };
+      const ad = await buildVisualPrompt(ai as any, brief({ diversity }));
+      expect(ad.prompt_final).toBe(ART.prompt_final);
+      const parcial = { json: jest.fn().mockResolvedValueOnce(ART).mockResolvedValueOnce({ prompt_final: 'Só o prompt, sem cena' }) };
+      expect((await buildVisualPrompt(parcial as any, brief({ diversity }))).prompt_final).toBe(ART.prompt_final);
+    });
+    it('a 2ª resposta completa e menos parecida substitui a 1ª', async () => {
+      const other = { ...ART, subject: 'casal rindo na varanda', scene: 'varanda ensolarada com plantas', composition: 'plano aberto', camera: 'grande angular', lighting: 'sol da tarde', prompt_final: 'Casal rindo numa varanda ensolarada' };
+      expect(SCENE_SIMILARITY_MAX).toBeLessThan(1);
+      const ai = { json: jest.fn().mockResolvedValueOnce(ART).mockResolvedValueOnce(other) };
+      expect((await buildVisualPrompt(ai as any, brief({ diversity }))).prompt_final).toBe('Casal rindo numa varanda ensolarada');
+    });
   });
 
   it('providerPrompt: sem texto na imagem por padrão; texto curto permitido quando pedido; regra de física em frase afirmativa; sempre "Evite"', () => {
