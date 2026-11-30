@@ -80,7 +80,7 @@ describe('generatePostAssets — imagem única (pipeline)', () => {
     const { w, s, gen } = setup();
     const post = idea(w, { format: 'feed_carousel', creative_brief: { prompt: 'base', slides: ['s1', 's2', 's3'], compose: false, headline: 'Manchete' } });
     await gen.generatePostAssets(WS_A, post.id);
-    const prompts = s.ai.json.mock.calls.map((c: any) => c[1].prompt as string).filter((t) => t.includes('CONCEITO OBRIGATÓRIO'));
+    const prompts = s.ai.json.mock.calls.map((c: any) => c[1].prompt as string).filter((t: string) => t.includes('CONCEITO OBRIGATÓRIO'));
     expect(prompts.length).toBeGreaterThanOrEqual(3);
     const c = post.creative_brief.concept;
     expect(prompts[0]).toContain(`ângulo = ${c.angulo}`);
