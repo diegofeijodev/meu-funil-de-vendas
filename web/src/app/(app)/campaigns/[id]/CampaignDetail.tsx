@@ -338,7 +338,7 @@ export function CampaignDetail() {
       const out = await metaPublish({ data: { workspaceId, campaignId: id } });
       setSteps(out.steps);
       qc.invalidateQueries({ queryKey: ["campaign", id] });
-      toast.success("Campanha criada na Meta, pausada. Clique em Ativar na Meta quando quiser veicular.");
+      toast.success("Campanha criada na Meta, pausada. Clique em Conferir e ligar quando quiser veicular.");
     } catch (e) {
       setSteps([]); // some o "Enviando para a Meta" que ficaria preso depois da falha
       const msg = apiErrorMessage(e, "Falha ao publicar");
