@@ -271,8 +271,8 @@ export class VacancyActionsService {
     const ig = await this.scheduler.igRoom(ws, now);
     const acc = await this.prisma.instagram_accounts.findFirst({ where: { workspace_id: ws }, select: { publish_block_reason: true, publish_quota_total: true } });
     return {
-      capFull: c.posted + c.scheduled >= s.daily_cap, igFull: ig.room <= 0, publishBlocked: !!acc?.publish_block_reason, quota: acc?.publish_quota_total ?? 25,
-      cltCapFull: clt.posted + clt.scheduled >= sourceOfKind('clt').cap(s),
+      capFull: s.daily_cap !== null && c.posted + c.scheduled >= s.daily_cap, igFull: ig.room <= 0, publishBlocked: !!acc?.publish_block_reason, quota: acc?.publish_quota_total ?? 25,
+      cltCapFull: clt.posted + clt.scheduled >= (sourceOfKind('clt').cap(s) ?? Infinity),
       cltPage: (id) => this.feed.fixedJobPage(id),
     };
   }

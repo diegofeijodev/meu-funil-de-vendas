@@ -54,15 +54,39 @@ export function cleanFunction(title: string | null, serviceType: string | null):
 
 const PREPOSITIONS = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
 
+/** Sufixo societário no fim do nome ("LTDA", "- ME", "S/A"): sai da arte, o nome fica. */
+const COMPANY_SUFFIX = /(?:\s+[-–]\s*|[\s,]+|^)(LTDA|ME|MEI|EPP|EIRELI|S\.?A\.?|S\/A)\.?\s*$/i;
+const digitsOf = (s: string) => s.replace(/\D/g, '').length;
+
+/** "Denner Bismarck de Lucena Franca" → "Denner Franca": pessoa física aparece só com o primeiro e o último nome. */
+function shortPersonName(s: string): string {
+  const w = s.split(' ').filter(Boolean);
+  return w.length > 2 ? `${w[0]} ${w[w.length - 1]}` : s;
+}
+
+/**
+ * Nome do contratante para a arte e a lista. O contratante aparece em TODO story (pedido do dono, 22/12/2026): o que não pode ir ao ar
+ * (CNPJ, CPF — inclusive mascarado — e LTDA/ME…) é retirado, em vez de o nome inteiro sumir. Nome de pessoa com documento (MEI, CPF) sai
+ * só com o primeiro e o último nome. `null` = não sobrou nome que dê para mostrar (vazio, só documento, contato ou teste).
+ */
 export function cleanEstablishment(name: string | null): string | null {
-  const s = (name ?? '').replace(/\s+/g, ' ').trim();
-  if (!s) return null;
-  if (/\d{11}|\d{14}/.test(s.replace(/[.\-/\s]/g, ''))) return null;
-  // Nome de pessoa com documento: MEI ("66.699.088 Fulano de Tal" = raiz do CNPJ + nome), CPF mascarado ("Fulana ***52562***") ou
-  // qualquer sequência de 5+ dígitos. Nome de bar não leva isso; na dúvida o story sai sem estabelecimento.
-  if (/\*/.test(s) || /\d{5,}/.test(s.replace(/[.\-/]/g, ''))) return null;
-  if (/(^|\s)(LTDA|ME|EPP|EIRELI|S\.?A\.?|S\/A)\.?\s*$/i.test(s)) return null;
-  if (isTestText(s)) return null;
+  let s = (name ?? '').replace(/\s+/g, ' ').trim();
+  if (!s || isTestText(s)) return null;
+  let person = false;
+  // Token com asterisco = CPF mascarado ("***52562***", "***.525.62*-**").
+  s = s.replace(/\S*\*\S*/g, () => ((person = true), ' '));
+  // 5+ dígitos seguidos (com ou sem pontuação) = documento ou telefone. CNPJ completo (14) é de empresa; o resto é de pessoa (CPF, raiz do MEI).
+  s = s.replace(/\d(?:[\d.\-/\s]*\d)?/g, (m) => {
+    if (digitsOf(m) < 5) return m;
+    if (digitsOf(m) !== 14) person = true;
+    return ' ';
+  });
+  s = s.replace(/\b(CNPJ|CPF)\b\s*:?/gi, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ');
+  const trim = (x: string) => x.replace(/^[\s\-–,.:/]+|[\s\-–,:/]+$/g, '');
+  s = trim(s);
+  while (COMPANY_SUFFIX.test(s)) s = trim(s.replace(COMPANY_SUFFIX, ''));
+  if (CONTACT.test(s) || (s.match(/\p{L}/gu) ?? []).length < 2) return null;
+  if (person) s = shortPersonName(s);
   if (s !== s.toUpperCase()) return s;
   return s
     .split(' ')

@@ -43,6 +43,8 @@ inventários do protótipo (fonte da verdade): `docs/inventory/{db,server,web}.m
   `vacancy-stories-10min` (+ `POST /api/public/cron/vacancy-stories`): consulta → órfãs → expira → leases → agenda → geração. Antes de publicar, a guarda
   `PUBLISH_ORIGIN_GUARDS` do Instagram (servida pelo `VacancyStoriesCoreModule` @Global; injeção `@Optional()` — a subida loga "guarda de origem das
   vagas ativa" no `PublishingService` e no `AutopilotService`, e o smoke confere). Selos oficiais das lojas em `api/assets/badges`: **nunca redesenhar**.
+  Limite das diárias (22/12/2026): `daily_cap` nulo = sem limite (5 min entre stories em vez de 15; a rodada solta o que o limite antigo segurou); a cota da Meta
+  continua valendo. Toda arte tem os MESMOS cartões: dado que falta vira `SEE_APP`. `cleanEstablishment` tira documento e LTDA/ME e mantém o nome (pessoa = 1º + último nome).
   A leitura da arte é às cegas e vê só o quadro cortado em y < 1360 (o rodapé com os selos é do sistema). Contrato §26.
 - **Bloqueio de publicação do Instagram** (24/11/2026, contrato §22.6): recusa da Meta por permissão (#10/#200–299, só no container e no `media_publish`) ou token (190)
   abre o bloqueio da empresa em `instagram_accounts.publish_block_*`: a fila adia sem gastar tentativa (em lote, antes dos 4 da rodada), o gerador das vagas e a
@@ -57,7 +59,7 @@ inventários do protótipo (fonte da verdade): `docs/inventory/{db,server,web}.m
   camada leve; a arte fica no gerador): interruptor, limite (`clt_daily_cap`, 2) e retroativo (`clt_backlog_days`, 14) próprios; `starts_at` = "divulgar até"
   (mín(vencimento, publicação + 30 dias)), antecedência 0. Contagem do dia por tipo pela LINHA ligada ao post (`postKindFilter`; posts sem linha = diária).
   Desligar um tipo não toca o outro. Arte `vacancy-clt-art.ts` com as peças exportadas da das diárias (hashes fixados). QR da CLT só com
-  `FREELA_FIXED_JOB_PAGE_URL` (vazia = página pública fora do ar). Sem salário pula; sem cidade sai sem o cartão (com lista de cidades, pula).
+  `FREELA_FIXED_JOB_PAGE_URL` (vazia = página pública fora do ar). Sem salário pula; sem cidade o cartão diz "Veja no app Freela" (com lista de cidades, pula).
   Revisão de 24/11 (desenho §13): retroativo só muda com a CLT desligada (422 `CLT_BACKLOG_LOCKED`); aviso da IA e prévia por tipo
   (`clt_ai_error*`, `clt_preview`; a diária segue em `ai_error`/`preview`); um lote de geração por tipo; contato no texto livre não vai à arte.
 - **Migração do Lovable** (06/10/2026): importador avulso `api/src/scripts/import-lovable/` (não sobe o Nest; `main.ts` = CLI), exportação em `api/scripts/lovable-export/`

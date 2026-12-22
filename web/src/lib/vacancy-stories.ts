@@ -32,18 +32,19 @@ export function dmLabel(iso: string): string {
   return `${p.day}/${p.month}`;
 }
 
-export type SummaryInput = { cities: string[]; window_start: string; window_end: string; daily_cap: number; vendor: string };
+export type SummaryInput = { cities: string[]; window_start: string; window_end: string; daily_cap: number | null; vendor: string };
 
 /** Resumo de 1 linha dos Ajustes: "Todas as cidades · 8h às 21h · até 10/dia · OpenAI". */
 export function settingsSummary(s: SummaryInput): string {
   const cidades = s.cities.length === 0 ? 'Todas as cidades' : s.cities.length === 1 ? '1 cidade' : `${s.cities.length} cidades`;
-  return [cidades, `${hhLabel(s.window_start)} às ${hhLabel(s.window_end)}`, `até ${s.daily_cap}/dia`, VENDORS[s.vendor] ?? s.vendor].join(' · ');
+  return [cidades, `${hhLabel(s.window_start)} às ${hhLabel(s.window_end)}`, s.daily_cap === null ? 'sem limite por dia' : `até ${s.daily_cap}/dia`, VENDORS[s.vendor] ?? s.vendor].join(' · ');
 }
 
 /** "Hoje: 4 postados de 10 (o máximo por dia que você definiu)". */
-export function dayLine(s: { today: { posted: number; cap: number; scheduled?: number } }): string {
+export function dayLine(s: { today: { posted: number; cap: number | null; scheduled?: number } }): string {
   const { posted, cap } = s.today;
-  return `Hoje: ${posted} ${posted === 1 ? 'postado' : 'postados'} de ${cap} (o máximo por dia que você definiu)`;
+  const done = `Hoje: ${posted} ${posted === 1 ? 'postado' : 'postados'}`;
+  return cap === null ? `${done} (sem limite por dia)` : `${done} de ${cap} (o máximo por dia que você definiu)`;
 }
 
 const STALE_MS = 30 * 60 * 1000;
@@ -263,7 +264,7 @@ export function atLabel(iso: string, now: Date): string {
  */
 export function postNowDialog(
   story: { display: string; wait_kind?: WaitKind | null; scheduled_at?: string | null },
-  s: { window_start: string; window_end: string; today: { posted: number; scheduled: number; cap: number }; publish_quota?: number },
+  s: { window_start: string; window_end: string; today: { posted: number; scheduled: number; cap: number | null }; publish_quota?: number },
   now: Date,
 ): PostNowDialog {
   const kind = story.wait_kind ?? (story.display === 'waiting_cap' ? 'cap' : 'window');
@@ -378,13 +379,15 @@ export function arrivedEmptyText(
  * Aviso do máximo por dia (UI 24/11 §1.8): aparece quando o máximo passa do limite da Meta − 10 (com 25, "acima de 15", como antes; com
  * 50, só acima de 40). `quota` = o limite que a Meta informou (`publish_quota`, P9).
  */
-export function capWarning(cap: number, quota = 25): string | null {
+export function capWarning(cap: number | null, quota = 25): string | null {
   const limit = quota - 10;
+  if (cap === null) return `Sem limite: num dia com mais de ${limit} vagas, os posts normais da empresa podem ficar sem espaço.`;
   return cap > limit ? `Acima de ${limit} por dia, os posts normais da empresa podem ficar sem espaço.` : null;
 }
 
 /** Ajuda do "Máximo de stories de vagas por dia" com o limite da Meta (UI 24/11 §1.8). */
-export function capHint(quota = 25): string {
+export function capHint(quota = 25, unlimited = false): string {
+  if (unlimited) return `Todas as vagas abertas viram story. Só vale o limite do próprio Instagram: até ${quota} publicações em 24 h nesta conta, somando posts normais e stories.`;
   return `O Instagram aceita até ${quota} publicações por dia nesta conta, somando posts normais e stories. As vagas que passarem do máximo ficam para o dia seguinte, se ainda não tiverem começado.`;
 }
 

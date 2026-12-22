@@ -159,14 +159,18 @@ export const clip = clipText;
 export type CardCol = { label: string; value: string; big?: boolean; lines?: number; bold?: boolean; start?: number };
 export type Card = { icon: IconKind; dark?: boolean; filled?: boolean; cols: CardCol[] };
 
-function cardsOf(f: VacancyFields): Card[] {
+/** Dado que a vitrine não trouxe: o cartão continua na arte e manda para o app (toda arte tem os mesmos cartões). */
+export const SEE_APP = 'Veja no app Freela';
+
+/** Cartões da diária: SEMPRE os mesmos seis, na mesma ordem e com os mesmos rótulos. Dado que falta vira `SEE_APP`. */
+export function cardsOf(f: VacancyFields): Card[] {
   const cards: Card[] = [];
-  if (f.estabelecimento) cards.push({ icon: 'store', cols: [{ label: 'Estabelecimento:', value: f.estabelecimento.toUpperCase(), lines: 2 }] });
+  cards.push({ icon: 'store', cols: [{ label: 'Contratante:', value: f.estabelecimento?.toUpperCase() ?? SEE_APP, lines: 2 }] });
   cards.push({ icon: 'person', cols: [{ label: 'Função:', value: f.funcao }] });
   cards.push({ icon: 'calendar', cols: [{ label: 'Data:', value: f.data }, { label: 'Horário:', value: f.horario }] });
-  cards.push({ icon: 'pin', cols: [{ label: f.regiao ? 'Região:' : 'Cidade:', value: f.regiao ? `${f.regiao}, ${f.cidade}` : f.cidade, lines: 2 }] });
+  cards.push({ icon: 'pin', cols: [{ label: 'Local:', value: f.regiao ? `${f.regiao}, ${f.cidade}` : f.cidade, lines: 2 }] });
   cards.push({ icon: 'money', dark: true, filled: true, cols: [{ label: 'Valor para o freela:', value: f.valor, big: true }] });
-  if (f.descricao) cards.push({ icon: 'clipboard', dark: true, cols: [{ label: 'Descrição:', value: clip(f.descricao, 150), lines: 3 }] });
+  cards.push({ icon: 'clipboard', dark: true, cols: [{ label: 'Descrição:', value: f.descricao ? clip(f.descricao, 150) : SEE_APP, lines: 3 }] });
   return cards;
 }
 

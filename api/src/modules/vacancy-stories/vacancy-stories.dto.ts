@@ -13,7 +13,8 @@ export type StoryKind = (typeof STORY_KINDS)[number];
 /** `PATCH …/vacancy-stories/settings`. Sem default: campo ausente = não muda. Ligar/desligar e postar sozinho têm rotas próprias. */
 export class UpdateVacancySettingsDto {
   @IsOptional() @IsArray() @ArrayMaxSize(50) @IsString({ each: true }) @MaxLength(80, { each: true }) cities?: string[];
-  @IsOptional() @IsInt() @Min(1) @Max(20) daily_cap?: number;
+  /** `null` = sem limite (o `IsOptional` deixa passar). */
+  @IsOptional() @IsInt() @Min(1) @Max(100) daily_cap?: number | null;
   @IsOptional() @IsString() @Matches(HHMM, { message: HHMM_MSG }) window_start?: string;
   @IsOptional() @IsString() @Matches(HHMM, { message: HHMM_MSG }) window_end?: string;
   @IsOptional() @IsIn(LEAD_OPTIONS) min_lead_minutes?: (typeof LEAD_OPTIONS)[number];

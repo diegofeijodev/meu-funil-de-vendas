@@ -1421,7 +1421,7 @@ model vacancy_story_settings {
   template_bg        String?
   template_landscape Boolean       @default(false)
   cities             String[]      @default([])
-  daily_cap          Int           @default(10)
+  daily_cap          Int?          @default(10)
   window_start       String        @default("08:00")
   window_end         String        @default("21:00")
   min_lead_minutes   Int           @default(120)

@@ -215,8 +215,10 @@ export function displayOf(row: StoryRow, post: StoryPost | null, s: SettingsRow,
   // Porta por fonte: limite, antecedência e textos da diária ou da vaga fixa (CLT: limite próprio, antecedência 0).
   const src = sourceOf(row.source);
   const clt = src.id === 'freela_clt';
-  const capText = (at: Date) => (clt ? cltCapSupport(src.cap(s), at, now) : capSupport(s.daily_cap, at, now));
-  const capFull = clt ? ctx.cltCapFull : ctx.capFull;
+  // Sem limite (diárias): a linha que ainda esperava a vez volta para a fila na próxima rodada do job.
+  const cap = src.cap(s);
+  const capText = (at: Date) => (cap === null ? 'O máximo por dia foi retirado: volta para a fila em até 10 minutos.' : clt ? cltCapSupport(cap, at, now) : capSupport(cap, at, now));
+  const capFull = cap === null ? false : clt ? ctx.cltCapFull : ctx.capFull;
   const paused = (display: 'paused' | 'paused_ready', support: string) => out(display, LABEL[display], support);
   // P7: parado pelo bloqueio de publicação (só enquanto ele está aberto; depois volta à situação normal).
   if (ctx.publishBlocked && ROW_QUEUED.includes(row.status) && row.status !== 'generating' && row.wait_reason === PUBLISH_BLOCKED_WAIT) {

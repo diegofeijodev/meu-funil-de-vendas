@@ -85,7 +85,8 @@ const settings = z
       .transform((v) => v ?? null),
     template_bg: str,
     cities: z.array(z.string()).default([]),
-    daily_cap: num,
+    /** `null` = sem limite por dia. */
+    daily_cap: num.nullable(),
     window_start: z.string(),
     window_end: z.string(),
     min_lead_minutes: num,
@@ -98,7 +99,7 @@ const settings = z
     last_poll_error: str,
     recent_cities: z.array(z.object({ city: z.string(), count: num }).passthrough()).default([]),
     instagram: z.object({ connected: z.boolean(), username: str }).passthrough(),
-    today: z.object({ posted: num, scheduled: num, cap: num }).passthrough(),
+    today: z.object({ posted: num, scheduled: num, cap: num.nullable() }).passthrough(),
     pending_approval: num.default(0),
     counts: z.object({ ready: num, to_approve: num }).passthrough(),
     ai_error: str,
@@ -188,7 +189,7 @@ export type VacancyStoryKind = "diaria" | "clt";
 export type VacancyFeedback = "texto_errado" | "foto_estranha" | "nao_divulgar";
 export type VacancySettingsPatch = Partial<{
   cities: string[];
-  daily_cap: number;
+  daily_cap: number | null;
   window_start: string;
   window_end: string;
   min_lead_minutes: 60 | 120 | 240 | 360;

@@ -174,11 +174,12 @@ export class VacancyPollService {
       const src = sourceOf(r.source);
       const s = settings.get(r.workspace_id);
       if (r.starts_at.getTime() - now.getTime() >= src.lead(s) * MIN) continue;
+      const cap = src.cap(s);
       const blockedSince = r.wait_reason === PUBLISH_BLOCKED_WAIT ? since.get(r.workspace_id) : undefined;
       const reason = blockedSince
         ? src.reasons.blockedExpire(r.starts_at, blockedSince)
-        : r.wait_reason === WAIT_CAP
-          ? src.reasons.capWait(src.cap(s), r.starts_at)
+        : r.wait_reason === WAIT_CAP && cap !== null
+          ? src.reasons.capWait(cap, r.starts_at)
           : src.reasons.tooClose(r.starts_at, leadDeadline(r.starts_at, src.lead(s)));
       // Condicional ao estado lido: se o gerador pegou a linha entre a leitura e aqui, ela segue.
       const got = await this.prisma.vacancy_stories.updateMany({

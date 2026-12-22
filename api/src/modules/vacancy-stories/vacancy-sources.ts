@@ -53,7 +53,8 @@ export interface VacancySource {
   forcedTriage(v: SourceItem, s: Pick<TriageSettings, 'min_lead_minutes'>, now: Date): TriageResult;
   /** Interruptor, limite por dia e antecedência deste tipo (a configuração pode faltar: padrões do banco). */
   on(s: Settings | null | undefined): boolean;
-  cap(s: Settings | null | undefined): number;
+  /** Limite por dia; `null` = sem limite (só as diárias). */
+  cap(s: Settings | null | undefined): number | null;
   lead(s: Settings | null | undefined): number;
   reasons: SourceReasons;
 }
@@ -67,7 +68,7 @@ const DIARIA: VacancySource = {
   triage: (v, s, now) => triage(v as FreelaVacancy, s, now),
   forcedTriage: (v, s, now) => forcedTriage(v as FreelaVacancy, s, now),
   on: (s) => !!s?.enabled,
-  cap: (s) => s?.daily_cap ?? 10,
+  cap: (s) => (s?.daily_cap === undefined ? 10 : s.daily_cap),
   lead: (s) => s?.min_lead_minutes ?? 120,
   reasons: {
     closed: VACANCY_CLOSED_REASON,

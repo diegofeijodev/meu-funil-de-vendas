@@ -146,6 +146,26 @@ describe('VacancySchedulerService — horário livre, limite do dia e agenda', (
     expect(await wait(row, { ...t.settings(), daily_cap: 3 }, NOW)).toBeNull();
   });
 
+  it('sem limite por dia: 25 hoje não seguram, 5 min entre stories; a rodada solta quem esperava a vez e antecipa os de amanhã', async () => {
+    const t = await setup({ settings: { daily_cap: null } });
+    w.t['instagram_accounts']!.rows.forEach((a) => (a.publish_quota_total = 100));
+    for (let i = 0; i < 25; i++) await t.delivered(vac(), { status: 'published', published_at: at(-HOUR - i * MIN), scheduled_at: at(-HOUR) });
+    const a = await t.delivered(vac());
+    const b = await t.delivered(vac());
+    expect(await t.sched.afterHandOff(WS_A, a.id)).toBe('scheduled');
+    expect(await t.sched.afterHandOff(WS_A, b.id)).toBe('scheduled');
+    expect([a.scheduled_at, b.scheduled_at]).toEqual([at(MIN), at(6 * MIN)]);
+    const row = await w.prisma.vacancy_stories.create({
+      data: { workspace_id: WS_A, external_id: 'parada', snapshot: {}, fingerprint: 'f', starts_at: new Date('2026-10-31T21:00:00Z'), status: 'waiting', wait_reason: 'cap', not_before: TOMORROW_8H },
+    });
+    expect(await t.generator.hooks.capacityWait!(row, t.settings(), NOW)).toBeNull();
+    const c = await t.delivered(vac(), { status: 'scheduled', scheduled_at: TOMORROW_8H });
+    await t.sched.tick(NOW);
+    expect(await w.prisma.vacancy_stories.findFirst({ where: { id: row.id } })).toMatchObject({ status: 'new', wait_reason: null, not_before: null });
+    expect(c.scheduled_at).toEqual(at(11 * MIN));
+    expect(t.pending(c.id)).toHaveLength(1);
+  });
+
   it('20 publicados nas últimas 24 h (posts normais) → planSlot espera até a mais antiga fazer 24 h', async () => {
     const t = await setup();
     for (let i = 1; i <= 20; i++) seedPost(w, { status: 'published', published_at: at(-i * HOUR) });

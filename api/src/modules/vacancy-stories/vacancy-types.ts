@@ -39,7 +39,7 @@ export type FreelaFixedJob = {
 /** Fonte da linha da fila (`vacancy_stories.source`). */
 export type VacancySourceId = 'freela' | 'freela_clt';
 
-/** Campos da arte "Vaga fixa CLT" (UI §3.4): null = o cartão sai. */
+/** Campos da arte "Vaga fixa CLT" (UI §3.4): null = o cartão manda ver no app. */
 export type CltFields = {
   cargo: string;
   empresa: string | null;
@@ -66,7 +66,7 @@ export type VacancyFields = {
   horario: string;
   valor: string;
   cidade: string;
-  /** Bairro limpo (o cartão mostra "bairro, cidade"); null = cartão só com a cidade. */
+  /** Bairro limpo (o cartão mostra "bairro, cidade"); null = cartão "Local" só com a cidade. */
   regiao?: string | null;
   /** Descrição limpa; null quando não veio ou trazia contato, link ou endereço. */
   descricao?: string | null;

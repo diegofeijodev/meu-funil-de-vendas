@@ -157,8 +157,9 @@ export function cltArrivedEmpty(c: Pick<CltView, 'enabled' | 'enabled_at' | 'las
 }
 
 /** Resumo dos Ajustes com as vagas fixas ligadas: "Todas as cidades · 8h às 21h · diárias até 15/dia · fixas até 2/dia · OpenAI". */
-export function summaryWithClt(summary: string, dailyCap: number, c: Pick<CltView, 'enabled' | 'daily_cap'> | null | undefined): string {
+export function summaryWithClt(summary: string, dailyCap: number | null, c: Pick<CltView, 'enabled' | 'daily_cap'> | null | undefined): string {
   if (!c?.enabled) return summary;
+  if (dailyCap === null) return summary.replace('sem limite por dia', `diárias sem limite · fixas até ${c.daily_cap}/dia`);
   return summary.replace(`até ${dailyCap}/dia`, `diárias até ${dailyCap}/dia · fixas até ${c.daily_cap}/dia`);
 }
 

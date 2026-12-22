@@ -144,16 +144,18 @@ describe('ajustes', () => {
     expect(v.t['vacancy_story_settings']!.rows).toHaveLength(1);
   });
 
-  it('PATCH com início depois do fim → 400; daily_cap 21 → 400 (DTO e serviço); viewer → 403', async () => {
+  it('PATCH com início depois do fim → 400; daily_cap 101 → 400 (DTO e serviço); viewer → 403', async () => {
     expect(await status(v.settings.update(OWNER, WS_A, { window_start: '21:00', window_end: '08:00' }))).toBe('400:O início precisa ser antes do fim.');
     // só o início muda: compara com o fim já salvo (21:00)
     expect(await status(v.settings.update(OWNER, WS_A, { window_start: '22:00' }))).toBe('400:O início precisa ser antes do fim.');
     expect(await status(v.settings.update(OWNER, WS_A, { window_start: '25:00', window_end: '26:00' }))).toMatch(/^400:/);
-    expect(await status(v.settings.update(OWNER, WS_A, { daily_cap: 21 }))).toMatch(/^400:/);
+    expect(await status(v.settings.update(OWNER, WS_A, { daily_cap: 101 }))).toMatch(/^400:/);
 
     const dto = async (body: Record<string, unknown>) => (await validate(plainToInstance(UpdateVacancySettingsDto, body), { whitelist: true, forbidNonWhitelisted: true })).map((e) => e.property);
-    expect(await dto({ daily_cap: 21 })).toEqual(['daily_cap']);
+    expect(await dto({ daily_cap: 101 })).toEqual(['daily_cap']);
     expect(await dto({ daily_cap: 0 })).toEqual(['daily_cap']);
+    expect(await dto({ daily_cap: null })).toEqual([]);
+    expect(await v.settings.update(OWNER, WS_A, { daily_cap: null })).toMatchObject({ daily_cap: null, today: { cap: null } });
     expect(await dto({ min_lead_minutes: 90 })).toEqual(['min_lead_minutes']);
     expect(await dto({ vendor: 'midjourney' })).toEqual(['vendor']);
     expect(await dto({ window_start: '8h' })).toEqual(['window_start']);

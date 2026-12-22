@@ -131,7 +131,7 @@ describe('vagas fixas — campos da arte (M14; UI §3.4, P13)', () => {
     expect(cltCityLabel({ city: 'Jundiaí', uf: null })).toBe('Jundiaí');
     expect(cltCityLabel({ city: null, uf: 'SP' })).toBeNull();
     expect(cltFields(fixedJob({ companyName: 'COCO BAMBU CAMPINAS SHOPPING' })).empresa).toBe('Coco Bambu Campinas Shopping');
-    expect(cltFields(fixedJob({ companyName: '66.699.088 DENNER LTDA' })).empresa).toBeNull();
+    expect(cltFields(fixedJob({ companyName: '66.699.088 DENNER LTDA' })).empresa).toBe('Denner');
     expect(cltFields(fixedJob())).toEqual({
       cargo: 'Atendente', empresa: 'Spoleto Shopping Anália Franco', salario: 'R$ 1.874,32', escala: '6x1, 10h às 18h20', cidade: 'São Paulo – SP',
       beneficios: 'Vale-transporte · Refeição no local',

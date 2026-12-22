@@ -40,7 +40,7 @@ const MSG = {
   noTemplate: 'Envie a arte modelo para poder ligar.',
   window: 'O início precisa ser antes do fim.',
   time: 'Use um horário entre 00:00 e 23:59.',
-  cap: 'O máximo de stories de vagas por dia vai de 1 a 20.',
+  cap: 'O máximo de stories de vagas por dia vai de 1 a 100, ou sem limite.',
   lead: 'Escolha 1 h, 2 h, 4 h ou 6 h de antecedência.',
   vendor: 'Escolha OpenAI ou Gemini.',
   wrongType: 'Esse arquivo não serve. Envie uma imagem PNG ou JPG.',
@@ -104,7 +104,8 @@ export type VacancySettingsView = {
   template: { asset_id: string; url: string | null; landscape: boolean; texts_count: number } | null;
   template_bg: string | null;
   cities: string[];
-  daily_cap: number;
+  /** Diárias por dia; `null` = sem limite. */
+  daily_cap: number | null;
   window_start: string;
   window_end: string;
   min_lead_minutes: number;
@@ -114,7 +115,7 @@ export type VacancySettingsView = {
   last_poll_error: string | null;
   recent_cities: { city: string; count: number }[];
   instagram: { connected: boolean; username: string | null };
-  today: { posted: number; scheduled: number; cap: number };
+  today: { posted: number; scheduled: number; cap: number | null };
   pending_approval: number;
   counts: { ready: number; to_approve: number };
   ai_error: string | null;
@@ -298,7 +299,7 @@ export class VacancySettingsService {
     // O DTO já barra o formato; aqui a regra entre os dois campos (com o que já está salvo) e a defesa do CHECK do banco.
     if (!HHMM.test(start) || !HHMM.test(end)) throw bad(MSG.time);
     if (start >= end) throw bad(MSG.window);
-    if (dto.daily_cap !== undefined && (!Number.isInteger(dto.daily_cap) || dto.daily_cap < 1 || dto.daily_cap > 20)) throw bad(MSG.cap);
+    if (dto.daily_cap != null && (!Number.isInteger(dto.daily_cap) || dto.daily_cap < 1 || dto.daily_cap > 100)) throw bad(MSG.cap);
     if (dto.min_lead_minutes !== undefined && !(LEAD_OPTIONS as readonly number[]).includes(dto.min_lead_minutes)) throw bad(MSG.lead);
     if (dto.vendor !== undefined && !(VENDORS as readonly string[]).includes(dto.vendor)) throw bad(MSG.vendor);
     if (dto.clt_daily_cap !== undefined && (!Number.isInteger(dto.clt_daily_cap) || dto.clt_daily_cap < 1 || dto.clt_daily_cap > 10)) throw bad(MSG.cltCap);

@@ -76,6 +76,12 @@ describe('vacancy-stories (puro)', () => {
     expect(hhLabel('2026-10-29T03:05:00Z')).toBe('0h05');
   });
 
+  it('sem limite por dia', () => {
+    expect(dayLine({ today: { posted: 23, scheduled: 1, cap: null } })).toBe('Hoje: 23 postados (sem limite por dia)');
+    expect(settingsSummary({ cities: [], window_start: '08:00', window_end: '21:00', daily_cap: null, vendor: 'openai' })).toBe('Todas as cidades · 8h às 21h · sem limite por dia · OpenAI');
+    expect(capHint(50, true)).toMatch(/^Todas as vagas abertas viram story/);
+    expect(capWarning(null, 50)).toMatch(/^Sem limite: num dia com mais de 40 vagas/);
+  });
   it('dayLine', () => {
     expect(dayLine({ today: { posted: 4, scheduled: 1, cap: 10 } })).toBe('Hoje: 4 postados de 10 (o máximo por dia que você definiu)');
     expect(dayLine({ today: { posted: 1, scheduled: 0, cap: 10 } })).toBe('Hoje: 1 postado de 10 (o máximo por dia que você definiu)');

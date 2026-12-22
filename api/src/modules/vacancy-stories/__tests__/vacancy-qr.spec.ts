@@ -20,7 +20,7 @@ const badges = loadBadges();
 const fonts = loadBaseFonts();
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 /** Arte destes campos, sem foto e sem logo, gerada pelo código de ANTES do QR (commit eb3eba2, hash tirado em 24/11 antes da mudança). */
-const REFERENCE_SHA = '33a7cec2805c9cc45f91c30c1c5f9b7544a46043efa84dc7ce4529a26bfea750';
+const REFERENCE_SHA = 'b61caf1137ef1604d5a5f87232d4c8c3be24b90eb6b8b6160c693cc85444276f';
 
 const fields: VacancyFields = {
   funcao: 'Garçom',

@@ -8,7 +8,7 @@ import type { ImageService } from '../media/image.service';
 import type { Badges } from './vacancy-art';
 import { fitWrapped } from './vacancy-art';
 import {
-  artFonts, type BaseFonts, brush, type Card, drawBackdrop, drawCards, drawFooter, drawPill, drawRole, icon, PILL_H, text, TITLE_DEG, TITLE_PIVOT,
+  artFonts, type BaseFonts, brush, type Card, drawBackdrop, drawCards, drawFooter, drawPill, drawRole, icon, PILL_H, SEE_APP, text, TITLE_DEG, TITLE_PIVOT,
   WHITE,
 } from './vacancy-base-art';
 import type { QrPlan } from './vacancy-qr';
@@ -20,14 +20,14 @@ export const CLT_TITLE = 'VAGA FIXA';
 export const CLT_PILL = 'CARTEIRA ASSINADA';
 const CARDS_TOP = 742;
 
-/** Cartões da UI §3.4, na ordem da diária (o dinheiro no penúltimo, amarelo cheio). Campo nulo = o cartão sai. */
+/** Cartões da UI §3.4, na ordem da diária (o dinheiro no penúltimo, amarelo cheio). SEMPRE os mesmos cinco: dado que falta vira `SEE_APP`. */
 export function cltCards(f: CltFields): Card[] {
   const cards: Card[] = [];
-  if (f.empresa) cards.push({ icon: 'store', cols: [{ label: 'Empresa:', value: f.empresa.toUpperCase(), lines: 2 }] });
-  if (f.escala) cards.push({ icon: 'clock', cols: [{ label: 'Escala:', value: f.escala }] });
-  if (f.cidade) cards.push({ icon: 'pin', cols: [{ label: 'Cidade:', value: f.cidade, lines: 2 }] });
+  cards.push({ icon: 'store', cols: [{ label: 'Contratante:', value: f.empresa?.toUpperCase() ?? SEE_APP, lines: 2 }] });
+  cards.push({ icon: 'clock', cols: [{ label: 'Escala:', value: f.escala ?? SEE_APP }] });
+  cards.push({ icon: 'pin', cols: [{ label: 'Local:', value: f.cidade ?? SEE_APP, lines: 2 }] });
   cards.push({ icon: 'money', dark: true, filled: true, cols: [{ label: 'Salário por mês:', value: f.salario, big: true }] });
-  if (f.beneficios) cards.push({ icon: 'check', dark: true, cols: [{ label: 'Benefícios:', value: f.beneficios, lines: 2, bold: true, start: 34 }] });
+  cards.push({ icon: 'check', dark: true, cols: [{ label: 'Benefícios:', value: f.beneficios ?? SEE_APP, lines: 2, bold: true, start: 34 }] });
   return cards;
 }
 

@@ -116,7 +116,7 @@ export function VacanciesSettingsPanel({ workspaceId, settings, canEdit, canMana
   // Com a CLT ligada, a edição pendente do retroativo não vale (ver `withoutLockedBacklog`).
   const live = withoutLockedBacklog(edits, !!s.clt?.enabled);
   const value = <K extends keyof Edits>(k: K) => (k in live ? live[k] : server(k)) as NonNullable<Edits[K]>;
-  const set = <K extends keyof Edits>(k: K, v: NonNullable<Edits[K]>) => {
+  const set = <K extends keyof Edits>(k: K, v: Exclude<Edits[K], undefined>) => {
     if (save.isError) save.reset(); // nova edição depois da falha: o botão volta a "Salvar ajustes"
     setEdits((e) => {
       const next = { ...e, [k]: v };
@@ -128,7 +128,8 @@ export function VacanciesSettingsPanel({ workspaceId, settings, canEdit, canMana
   const cities = value("cities");
   const start = value("window_start");
   const end = value("window_end");
-  const cap = value("daily_cap");
+  // `null` = sem limite (o `value` tira o nulo do tipo).
+  const cap = value("daily_cap") as number | null;
   const cltCap = s.clt ? value("clt_daily_cap") : 2;
   const cltBacklog = s.clt ? value("clt_backlog_days") : 0;
   const winErr = windowError(start, end);
@@ -285,19 +286,23 @@ export function VacanciesSettingsPanel({ workspaceId, settings, canEdit, canMana
 
           <Field
             title={s.clt ? "Máximo de stories de diárias por dia" : "Máximo de stories de vagas por dia"}
-            hint={capHint(s.publish_quota)}
+            hint={capHint(s.publish_quota, cap === null)}
           >
-            <div className="flex items-center gap-3">
+            <Option type="checkbox" checked={cap === null} disabled={disabled}
+              onChange={() => set("daily_cap", cap === null ? (s.daily_cap ?? 20) : null)}>
+              Sem limite: postar todas as vagas abertas
+            </Option>
+            {cap !== null && <div className="flex items-center gap-3">
               <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Diminuir" disabled={disabled || cap <= 1}
                 onClick={() => set("daily_cap", Math.max(1, cap - 1))}>
                 <Minus />
               </Button>
               <output className="min-w-8 text-center text-lg font-semibold tabular-nums" aria-live="polite">{cap}</output>
-              <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Aumentar" disabled={disabled || cap >= 20}
-                onClick={() => set("daily_cap", Math.min(20, cap + 1))}>
+              <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Aumentar" disabled={disabled || cap >= 100}
+                onClick={() => set("daily_cap", Math.min(100, cap + 1))}>
                 <Plus />
               </Button>
-            </div>
+            </div>}
             {warn && <p className="text-sm font-medium" role="status">{warn}</p>}
           </Field>
 

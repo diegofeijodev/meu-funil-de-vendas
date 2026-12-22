@@ -35,15 +35,18 @@ describe('vacancy-text', () => {
     expect(cleanFunction(null, 'monitor-infantil')).toBe('Monitor infantil');
   });
   it('estabelecimento: sai com CPF/CNPJ, razão social, teste, nulo; caixa alta vira título com siglas', () => {
-    expect(cleanEstablishment('GENILSON FERREIRA DA SILVA 26385530850')).toBeNull();
-    expect(cleanEstablishment('Bar 12.345.678/0001-90')).toBeNull();
-    expect(cleanEstablishment('KNK ALIMENTACAO LTDA')).toBeNull();
-    expect(cleanEstablishment('Padaria S/A')).toBeNull();
+    expect(cleanEstablishment('GENILSON FERREIRA DA SILVA 26385530850')).toBe('Genilson Silva');
+    expect(cleanEstablishment('Bar 12.345.678/0001-90')).toBe('Bar');
+    expect(cleanEstablishment('KNK ALIMENTACAO LTDA')).toBe('KNK Alimentacao');
+    expect(cleanEstablishment('Sabor & Cia Ltda - ME')).toBe('Sabor & Cia');
+    expect(cleanEstablishment('Bar do Zé (11) 99999-9999')).not.toMatch(/9999/);
+    for (const only of ['LTDA', '12.345.678/0001-90', '***525***', 'contato@bar.com.br']) expect(cleanEstablishment(only)).toBeNull();
+    expect(cleanEstablishment('Padaria S/A')).toBe('Padaria');
     expect(cleanEstablishment('Enzo teste fernandes')).toBeNull();
     expect(cleanEstablishment(null)).toBeNull();
-    // pessoa física: MEI (raiz do CNPJ + nome) e CPF mascarado nunca vão para a arte
-    expect(cleanEstablishment('66.699.088 Denner Bismarck de Lucena Franca')).toBeNull();
-    expect(cleanEstablishment('Paloma de Araujo Gonzaga ***52562***')).toBeNull();
+    // pessoa física: MEI (raiz do CNPJ + nome) e CPF mascarado: o documento nunca vai para a arte; o nome sai só com o primeiro e o último
+    expect(cleanEstablishment('66.699.088 Denner Bismarck de Lucena Franca')).toBe('Denner Franca');
+    expect(cleanEstablishment('Paloma de Araujo Gonzaga ***52562***')).toBe('Paloma Gonzaga');
     expect(cleanEstablishment('Bar 54')).toBe('Bar 54');
     expect(cleanEstablishment('Boteco 1929')).toBe('Boteco 1929');
     expect(cleanEstablishment('COCO BAMBU CAMPINAS SHOPPING')).toBe('Coco Bambu Campinas Shopping');

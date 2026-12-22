@@ -804,12 +804,12 @@ antecedência 120 min, OpenAI):
 {
   enabled: boolean, enabled_at: string | null /* marca d'água: só vagas publicadas depois */, auto_publish: boolean,
   template: { asset_id: string, url: string | null, landscape: boolean, texts_count: number } | null,
-  template_bg: string | null /* "#rrggbb", cor da borda do modelo */, cities: string[] /* vazio = todas */, daily_cap: number,
+  template_bg: string | null /* "#rrggbb", cor da borda do modelo */, cities: string[] /* vazio = todas */, daily_cap: number | null /* null = sem limite */,
   window_start: "HH:MM", window_end: "HH:MM", min_lead_minutes: 60 | 120 | 240 | 360, vendor: "openai" | "gemini",
   last_poll_at: string | null, last_poll_ok_at: string | null, last_poll_error: string | null,
   recent_cities: { city: string, count: number }[] /* vagas recentes da vitrine: pela consulta do job, pelo envio da arte modelo e pela prévia (B6) */,
   instagram: { connected: boolean, username: string | null },
-  today: { posted: number, scheduled: number, cap: number } /* dia de Brasília por published_at ?? scheduled_at ?? created_at */,
+  today: { posted: number, scheduled: number, cap: number | null } /* dia de Brasília por published_at ?? scheduled_at ?? created_at */,
   pending_approval: number, counts: { ready: number /* ready|approved|scheduled */, to_approve: number /* pending_approval */ },
   ai_error: string | null, ai_error_at: string | null, preview: PreviewState | {} /* {} = nunca gerou; ver abaixo */,
   qr_enabled: boolean, qr_enabled_at: string | null /* 24/11/2026: QR da vaga no rodapé da arte (§26, "QR da vaga") */,
@@ -898,7 +898,7 @@ marca em Marcas antes de enviar a arte modelo."; falha da IA na leitura dos text
 | Rota | Nível | Corpo | Resposta |
 |---|---|---|---|
 | `GET settings` | read | — | `VacancySettingsView` (Task 7) |
-| `PATCH settings` | write | `{ cities?: string[]≤50, daily_cap?: 1..20, window_start?: "HH:MM", window_end?: "HH:MM", min_lead_minutes?: 60\|120\|240\|360, vendor?: "openai"\|"gemini", style_refs_enabled?: boolean }` | view; 400 "O início precisa ser antes do fim." · formato errado → 400 "Use um horário como 08:00." |
+| `PATCH settings` | write | `{ cities?: string[]≤50, daily_cap?: 1..100 \| null (sem limite), window_start?: "HH:MM", window_end?: "HH:MM", min_lead_minutes?: 60\|120\|240\|360, vendor?: "openai"\|"gemini", style_refs_enabled?: boolean }` | view; 400 "O início precisa ser antes do fim." · formato errado → 400 "Use um horário como 08:00." |
 | `POST enable` | manage | — | view; 400 "Envie a arte modelo para poder ligar." |
 | `POST disable` | manage | — | `{ ok: true, cancelled: number }` |
 | `POST auto-publish` | manage | `{ auto_publish: boolean }` | view + `moved_to_approval: number` — voltar para "Eu aprovo" (`false`), na mesma transação: stories de vaga `ready\|approved\|scheduled` sem `approved_at` (ninguém aprovou) → `pending_approval` + `creative_brief.vacancy.requires_approval: true` + `scheduled_at: null`, jobs pendentes cancelados; `moved_to_approval` = quantos voltaram (0 ao ligar). Aprovados por alguém e `publishing` ficam |
