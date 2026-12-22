@@ -827,18 +827,18 @@ antecedência 120 min, OpenAI):
 **Vagas fixas (CLT)** (Fase 3, desenho `2026-11-24-vagas-clt-link-design.md` §2.4.3; UI §3–§4). Segunda fonte da mesma fila
 (`vacancy_stories.source = 'freela_clt'`, post `ig_posts.source = 'vacancy'` com `creative_brief.vacancy.kind = 'clt'`): vitrine
 `GET {FREELA_PUBLIC_API_URL}/v1/fixed-jobs/public/recent?limit=100` e `GET …/v1/fixed-jobs/public/:id` (404 = fechada, vencida ou
-inexistente; só o 404 fecha — 200 fora do formato = vitrine fora, tenta de novo). Interruptor e limite por dia **próprios** (`clt_enabled`, `clt_daily_cap` 1–10, padrão 2); a cota da Meta, a folga, a janela,
+inexistente; só o 404 fecha — 200 fora do formato = vitrine fora, tenta de novo). Interruptor e limite por dia **próprios** (`clt_enabled`, `clt_daily_cap` 1–100 ou null = sem limite, padrão 2; sem limite, só gera com mais de 10 de espaço na cota da Meta, que fica para as diárias); a cota da Meta, a folga, a janela,
 o espaço de 15 min, o "postar sozinho" (`auto_publish`), a lista de cidades, o QR (`qr_enabled`) e o bloqueio de publicação (§22.6) são
 **compartilhados** com as diárias. As diárias não mudam de comportamento: `enabled`, `daily_cap`, `today`, `counts` e "desligar" valem só
 para elas (posts de antes deste lote contam como diária).
 
 ```ts
 CltSettingsView = {
-  enabled: boolean, enabled_at: string | null, daily_cap: number /* 1–10 */, backlog_days: 0 | 7 | 14 | 30 /* padrão 14 (decisão do dono) */,
+  enabled: boolean, enabled_at: string | null, daily_cap: number | null /* 1–100; null = sem limite */, backlog_days: 0 | 7 | 14 | 30 /* padrão 14 (decisão do dono) */,
   since: string | null /* marca d'água: enabled_at − backlog_days; só vagas fixas publicadas depois entram */,
   promo_days: 30 /* "divulgar até" = mín(expiresAt, publishedAt + 30 dias) */,
   last_poll_at: string | null, last_poll_ok_at: string | null, last_poll_error: string | null,
-  today: { posted: number, scheduled: number, cap: number }, counts: { ready: number, to_approve: number },
+  today: { posted: number, scheduled: number, cap: number | null }, counts: { ready: number, to_approve: number },
   has_brand: boolean /* sem marca, ligar responde 400 */, qr_available: boolean /* a página pública /vagas-fixas/<id> está configurada (FREELA_FIXED_JOB_PAGE_URL) */,
   ai_error: string | null, ai_error_at: string | null /* revisão 24/11: aviso vermelho da IA só das vagas fixas (`clt_ai_error`); o
     `ai_error` de fora do bloco é só das diárias — cada tipo grava e apaga o seu (a entrega de um não apaga o aviso do outro) */,
@@ -846,7 +846,7 @@ CltSettingsView = {
 }
 ```
 
-- `PATCH …/settings` aceita também `clt_daily_cap` (inteiro 1–10) e `clt_backlog_days` (0, 7, 14 ou 30); sem padrão no DTO. O retroativo
+- `PATCH …/settings` aceita também `clt_daily_cap` (inteiro 1–100 ou null = sem limite) e `clt_backlog_days` (0, 7, 14 ou 30); sem padrão no DTO. O retroativo
   vale no momento de ligar: com a CLT ligada, mudar `clt_backlog_days` → `422 { code: "CLT_BACKLOG_LOCKED", message: "Desligue as vagas fixas
   para mudar esta opção. Ela vale para o momento em que você liga." }` e nada do PATCH muda (o mesmo valor salvo passa; a gravação é
   condicional a `clt_enabled = false`). O web trava as opções com a CLT ligada.

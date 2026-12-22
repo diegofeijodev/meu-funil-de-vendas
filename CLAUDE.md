@@ -56,7 +56,7 @@ inventários do protótipo (fonte da verdade): `docs/inventory/{db,server,web}.m
   `{ qr: true }` conferida por `verifyQrPixels`). `qrcode-generator` é dependência de produção; `jsqr` é só de teste. Sem QR o rodapé é byte a byte o de antes.
 - **Vagas fixas (CLT) nos stories** (25/11/2026, contrato §26 "Vagas fixas (CLT)"): 2ª fonte da mesma fila (`vacancy_stories.source = 'freela_clt'`, post
   `source = 'vacancy'` com `creative_brief.vacancy.kind = 'clt'`), vitrine `…/v1/fixed-jobs/public/{recent,:id}`. Uma porta por fonte (`vacancy-sources.ts`,
-  camada leve; a arte fica no gerador): interruptor, limite (`clt_daily_cap`, 2) e retroativo (`clt_backlog_days`, 14) próprios; `starts_at` = "divulgar até"
+  camada leve; a arte fica no gerador): interruptor, limite (`clt_daily_cap`, 2; nulo = sem limite, deixando 10 da cota da Meta para as diárias) e retroativo (`clt_backlog_days`, 14) próprios; `starts_at` = "divulgar até"
   (mín(vencimento, publicação + 30 dias)), antecedência 0. Contagem do dia por tipo pela LINHA ligada ao post (`postKindFilter`; posts sem linha = diária).
   Desligar um tipo não toca o outro. Arte `vacancy-clt-art.ts` com as peças exportadas da das diárias (hashes fixados). QR da CLT só com
   `FREELA_FIXED_JOB_PAGE_URL` (vazia = página pública fora do ar). Sem salário pula; sem cidade o cartão diz "Veja no app Freela" (com lista de cidades, pula).

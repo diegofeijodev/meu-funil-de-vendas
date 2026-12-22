@@ -130,7 +130,7 @@ export function VacanciesSettingsPanel({ workspaceId, settings, canEdit, canMana
   const end = value("window_end");
   // `null` = sem limite (o `value` tira o nulo do tipo).
   const cap = value("daily_cap") as number | null;
-  const cltCap = s.clt ? value("clt_daily_cap") : 2;
+  const cltCap = s.clt ? (value("clt_daily_cap") as number | null) : 2;
   const cltBacklog = s.clt ? value("clt_backlog_days") : 0;
   const winErr = windowError(start, end);
   const style = photoStyleTexts(s);
@@ -323,18 +323,22 @@ export function VacanciesSettingsPanel({ workspaceId, settings, canEdit, canMana
           {s.clt && (
             <>
               <h3 className="border-t border-border pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{CLT_TEXT.groupClt}</h3>
-              <Field title={CLT_TEXT.capTitle} hint={cltCapHint(s.publish_quota)}>
-                <div className="flex items-center gap-3">
+              <Field title={CLT_TEXT.capTitle} hint={cltCapHint(s.publish_quota, cltCap === null)}>
+                <Option type="checkbox" checked={cltCap === null} disabled={disabled}
+                  onChange={() => set("clt_daily_cap", cltCap === null ? (s.clt?.daily_cap ?? 10) : null)}>
+                  Sem limite: postar todas as vagas fixas abertas
+                </Option>
+                {cltCap !== null && <div className="flex items-center gap-3">
                   <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Diminuir o máximo das vagas fixas" disabled={disabled || cltCap <= 1}
                     onClick={() => set("clt_daily_cap", Math.max(1, cltCap - 1))}>
                     <Minus />
                   </Button>
                   <output className="min-w-8 text-center text-lg font-semibold tabular-nums" aria-live="polite">{cltCap}</output>
-                  <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Aumentar o máximo das vagas fixas" disabled={disabled || cltCap >= 10}
-                    onClick={() => set("clt_daily_cap", Math.min(10, cltCap + 1))}>
+                  <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Aumentar o máximo das vagas fixas" disabled={disabled || cltCap >= 100}
+                    onClick={() => set("clt_daily_cap", Math.min(100, cltCap + 1))}>
                     <Plus />
                   </Button>
-                </div>
+                </div>}
               </Field>
               <Field title={CLT_TEXT.backlogTitle} hint={cltBacklogHint(s.clt.promo_days, s.clt.enabled)}>
                 {CLT_BACKLOG_OPTIONS.filter((o) => o.value <= s.clt!.promo_days).map((o) => (

@@ -19,9 +19,15 @@ const MIN = 60_000;
 const DAY_MS = 24 * 60 * MIN;
 /** Espaço mínimo entre stories de vaga da empresa (§6.6: a fila pega 4 jobs por rodada de 5 min). */
 const SPACING_MIN = 15;
-/** Sem limite por dia (`daily_cap` nulo): 5 min, o passo da fila — 15 min viraria um limite disfarçado (52 por dia numa janela de 13 h). */
+/** Sem limite por dia (limite do tipo nulo): 5 min, o passo da fila — 15 min viraria um limite disfarçado (52 por dia numa janela de 13 h). */
 const SPACING_NO_CAP_MIN = 5;
-const spacingOf = (s: Pick<SettingsRow, 'daily_cap'>) => (s.daily_cap === null ? SPACING_NO_CAP_MIN : SPACING_MIN);
+const spacingOf = (s: SettingsRow, kind: VacancySourceId) => (SOURCES[kind].cap(s) === null ? SPACING_NO_CAP_MIN : SPACING_MIN);
+/**
+ * Vagas fixas sem limite por dia: espaço do limite da Meta que elas deixam para as diárias, que têm prazo de horas (a vaga fixa tem
+ * semanas). Sem isso, o retroativo gastaria a cota do dia e as diárias venceriam na fila.
+ */
+const CLT_ROOM_FOR_DAILY = 10;
+const CLT_ROOM_RETRY_MS = 60 * MIN;
 /** Folga deixada para os posts normais dentro do limite de publicações da Meta em 24 h (§6.6; o limite vem de `publishQuota`, P1). */
 const IG_RESERVE = 5;
 /** Dias que o limite do dia pode empurrar um story para a frente (a vaga começa antes disso). */
@@ -123,8 +129,8 @@ export class VacancySchedulerService implements OnModuleInit {
    * R24 — busca de folga: o 1º instante ≥ `from` + 1 min, dentro da janela, sem story de vaga a menos de 15 min (5 sem limite por dia),
    * antes ou depois. Esbarrou → o mesmo espaço depois do story do caminho (o mais tarde deles) e confere de novo pela janela. Sempre anda para a frente.
    */
-  private freeSlot(s: SettingsRow, from: Date, taken: number[]): Date {
-    const spacingMin = spacingOf(s);
+  private freeSlot(s: SettingsRow, from: Date, taken: number[], kind: VacancySourceId): Date {
+    const spacingMin = spacingOf(s, kind);
     const win = { windowStart: s.window_start, windowEnd: s.window_end, spacingMin };
     let at = nextWindowSlot({ ...win, now: from, after: null });
     for (;;) {
@@ -148,7 +154,7 @@ export class VacancySchedulerService implements OnModuleInit {
     const src = SOURCES[o.kind ?? 'freela'];
     const leadMin = src.lead(s);
     const taken = await this.vacancyTimes(ws, new Date(now.getTime() - SPACING_MIN * MIN), o.postId);
-    const free = (from: Date) => this.freeSlot(s, from, taken);
+    const free = (from: Date) => this.freeSlot(s, from, taken, src.id);
     const opens = nextWindowSlot({ now, windowStart: s.window_start, windowEnd: s.window_end, after: null, spacingMin: SPACING_MIN });
     let waitingFor: 'none' | 'window' | 'cap' | 'ig_limit' = opens.getTime() > now.getTime() + MIN ? 'window' : 'none';
     let at = free(now);
@@ -188,6 +194,7 @@ export class VacancySchedulerService implements OnModuleInit {
   async capacityWait(row: StoryRow, s: SettingsRow, now: Date): Promise<Date | null> {
     if (row.post_now) return null;
     const src = sourceOf(row.source);
+    if (await this.cltNeedsRoom(row.workspace_id, s, src.id, now)) return new Date(now.getTime() + CLT_ROOM_RETRY_MS);
     let at = nextWindowSlot({ now, windowStart: s.window_start, windowEnd: s.window_end, after: null, spacingMin: SPACING_MIN });
     for (let i = 0; i <= MAX_DAYS; i++) {
       const { used, cap } = await this.capacityFor(row.workspace_id, s, spDay(at), undefined, src.id);
@@ -282,21 +289,30 @@ export class VacancySchedulerService implements OnModuleInit {
     return this.scheduleVacancyPost(ws, postId);
   }
 
+  /** Vaga fixa sem limite por dia e o que sobra do limite da Meta é o espaço das diárias (só com elas ligadas). */
+  private async cltNeedsRoom(ws: string, s: SettingsRow, kind: VacancySourceId, now: Date): Promise<boolean> {
+    if (kind !== 'freela_clt' || SOURCES.freela_clt.cap(s) !== null || !s.enabled) return false;
+    return (await this.igRoom(ws, now)).room <= CLT_ROOM_FOR_DAILY;
+  }
+
   /**
-   * Empresas sem limite por dia: o que o limite antigo segurou anda já. Diárias "esperando a vez" voltam para a fila, e as agendadas para
+   * Tipos sem limite por dia: o que o limite antigo segurou anda já. As linhas "esperando a vez" voltam para a fila, e as agendadas para
    * outro dia que hoje têm horário livre são antecipadas (o `planSlot` ainda respeita a janela, o espaço entre stories e a cota da Meta).
    */
-  private async releaseUncapped(uncapped: SettingsRow[], now: Date): Promise<void> {
-    for (const s of uncapped) {
+  private async releaseUncapped(settings: SettingsRow[], now: Date): Promise<void> {
+    // Diárias primeiro: têm prazo de horas.
+    const uncapped = [SOURCES.freela, SOURCES.freela_clt].flatMap((src) => settings.filter((s) => src.on(s) && src.cap(s) === null).map((s) => ({ s, kind: src.id })));
+    for (const { s, kind } of uncapped) {
       const ws = s.workspace_id;
       try {
+        if (await this.cltNeedsRoom(ws, s, kind, now)) continue;
         await this.prisma.vacancy_stories.updateMany({
-          where: { workspace_id: ws, NOT: { source: 'freela_clt' }, status: 'waiting', wait_reason: WAIT_CAP },
+          where: { workspace_id: ws, ...(kind === 'freela_clt' ? { source: kind } : { NOT: { source: 'freela_clt' } }), status: 'waiting', wait_reason: WAIT_CAP },
           data: { status: 'new', wait_reason: null, not_before: null },
         });
         const tomorrow = windowStartOn(addDays(spDay(now), 1), '00:00');
         const later = await this.prisma.ig_posts.findMany({
-          where: { workspace_id: ws, source: 'vacancy', status: 'scheduled', scheduled_at: { gte: tomorrow }, ...postKindFilter('freela') },
+          where: { workspace_id: ws, source: 'vacancy', status: 'scheduled', scheduled_at: { gte: tomorrow }, ...postKindFilter(kind) },
           orderBy: { scheduled_at: 'asc' },
           take: 100,
           select: { id: true, creative_brief: true },
@@ -304,7 +320,7 @@ export class VacancySchedulerService implements OnModuleInit {
         for (const p of later) {
           const startsAt = new Date(briefOf(p)?.starts_at ?? NaN);
           if (Number.isNaN(startsAt.getTime())) continue;
-          const plan = await this.planSlot(ws, s, startsAt, now, { postId: p.id });
+          const plan = await this.planSlot(ws, s, startsAt, now, { postId: p.id, kind });
           // Sem horário hoje para este, os seguintes também não têm.
           if ('expire' in plan) continue;
           if (plan.at.getTime() >= tomorrow.getTime()) break;
@@ -331,7 +347,7 @@ export class VacancySchedulerService implements OnModuleInit {
     );
     const active = [...settings.keys()];
     if (!active.length) return out;
-    await this.releaseUncapped([...settings.values()].filter((s) => s.enabled && s.daily_cap === null), now);
+    await this.releaseUncapped([...settings.values()], now);
     const posts = await this.prisma.ig_posts.findMany({
       where: {
         workspace_id: { in: active },

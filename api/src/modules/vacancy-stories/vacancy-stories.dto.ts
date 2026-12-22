@@ -21,7 +21,7 @@ export class UpdateVacancySettingsDto {
   @IsOptional() @IsIn(VENDORS) vendor?: (typeof VENDORS)[number];
   @IsOptional() @IsBoolean() style_refs_enabled?: boolean;
   /** Vagas fixas (CLT): máximo por dia, próprio (1–10). */
-  @IsOptional() @IsInt() @Min(1) @Max(10) clt_daily_cap?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(100) clt_daily_cap?: number | null;
   /** Vagas fixas (CLT): retroativo ao ligar (0, 7, 14 ou 30 dias). */
   @IsOptional() @IsIn(CLT_BACKLOG_OPTIONS) clt_backlog_days?: (typeof CLT_BACKLOG_OPTIONS)[number];
 }

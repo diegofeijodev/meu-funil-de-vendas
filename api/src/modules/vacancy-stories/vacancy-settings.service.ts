@@ -46,7 +46,7 @@ const MSG = {
   wrongType: 'Esse arquivo não serve. Envie uma imagem PNG ou JPG.',
   tooSmall: 'A imagem é pequena demais. Envie uma arte com pelo menos 600 pixels de largura e de altura.',
   noBrand: 'Cadastre uma marca em Marcas antes de enviar a arte modelo.',
-  cltCap: 'O máximo de stories de vagas fixas por dia vai de 1 a 10.',
+  cltCap: 'O máximo de stories de vagas fixas por dia vai de 1 a 100, ou sem limite.',
   cltBacklog: 'Escolha só as novas, 7, 14 ou 30 dias.',
   cltNoBrand: 'Cadastre uma marca em Marcas antes de ligar.',
   cltBacklogLocked: 'Desligue as vagas fixas para mudar esta opção. Ela vale para o momento em que você liga.',
@@ -140,7 +140,8 @@ export type VacancySettingsView = {
 export type CltSettingsView = {
   enabled: boolean;
   enabled_at: Date | null;
-  daily_cap: number;
+  /** `null` = sem limite. */
+  daily_cap: number | null;
   backlog_days: number;
   /** Marca d'água: `clt_enabled_at − clt_backlog_days` (só as publicadas depois entram). */
   since: Date | null;
@@ -148,7 +149,7 @@ export type CltSettingsView = {
   last_poll_at: Date | null;
   last_poll_ok_at: Date | null;
   last_poll_error: string | null;
-  today: { posted: number; scheduled: number; cap: number };
+  today: { posted: number; scheduled: number; cap: number | null };
   counts: { ready: number; to_approve: number };
   has_brand: boolean;
   qr_available: boolean;
@@ -257,7 +258,7 @@ export class VacancySettingsService {
       this.prisma.ig_posts.count({ where: { ...clt, status: 'pending_approval' } }),
       this.prisma.brands.findFirst({ where: { workspace_id: workspaceId }, select: { id: true } }),
     ]);
-    const cap = s.clt_daily_cap ?? 2;
+    const cap = SOURCES.freela_clt.cap(s);
     return {
       enabled: !!s.clt_enabled,
       enabled_at: s.clt_enabled_at ?? null,
@@ -302,7 +303,7 @@ export class VacancySettingsService {
     if (dto.daily_cap != null && (!Number.isInteger(dto.daily_cap) || dto.daily_cap < 1 || dto.daily_cap > 100)) throw bad(MSG.cap);
     if (dto.min_lead_minutes !== undefined && !(LEAD_OPTIONS as readonly number[]).includes(dto.min_lead_minutes)) throw bad(MSG.lead);
     if (dto.vendor !== undefined && !(VENDORS as readonly string[]).includes(dto.vendor)) throw bad(MSG.vendor);
-    if (dto.clt_daily_cap !== undefined && (!Number.isInteger(dto.clt_daily_cap) || dto.clt_daily_cap < 1 || dto.clt_daily_cap > 10)) throw bad(MSG.cltCap);
+    if (dto.clt_daily_cap != null && (!Number.isInteger(dto.clt_daily_cap) || dto.clt_daily_cap < 1 || dto.clt_daily_cap > 100)) throw bad(MSG.cltCap);
     if (dto.clt_backlog_days !== undefined && !(CLT_BACKLOG_OPTIONS as readonly number[]).includes(dto.clt_backlog_days)) throw bad(MSG.cltBacklog);
     // O retroativo vale no momento de LIGAR (a marca d'água é `clt_enabled_at − clt_backlog_days`): com a CLT ligada, mudar puxaria vagas
     // fixas antigas (ou cortaria as que já entraram). Só muda desligada; o mesmo valor passa.

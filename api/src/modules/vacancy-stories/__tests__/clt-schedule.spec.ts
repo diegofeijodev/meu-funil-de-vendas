@@ -89,6 +89,32 @@ describe('contagem do dia por tipo (M17)', () => {
 });
 
 describe('agenda das vagas fixas (M17)', () => {
+  it('sem limite: 6 prontas vão todas hoje, de 5 em 5 min; com só o espaço das diárias na cota da Meta, a vaga fixa espera', async () => {
+    const t = await setup({ settings: { enabled: true, clt_daily_cap: null } });
+    const acc = w.t['instagram_accounts']!.rows.find((a) => a.workspace_id === WS_A)!;
+    acc.publish_quota_total = 100;
+    const times: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const p = await t.deliveredClt(job());
+      expect(await t.sched.scheduleVacancyPost(WS_A, p.id)).toBe('scheduled');
+      times.push(w.t['ig_posts']!.rows.find((x) => x.id === p.id)!.scheduled_at.getTime());
+    }
+    expect(times.map((x) => (x - times[0]!) / 60_000)).toEqual([0, 5, 10, 15, 20, 25]);
+    const row = await w.prisma.vacancy_stories.create({
+      data: { workspace_id: WS_A, source: 'freela_clt', external_id: 'parada', snapshot: {}, fingerprint: 'f', starts_at: cltDeadline(job()), status: 'waiting', wait_reason: 'cap', not_before: new Date('2026-11-26T11:00:00Z') },
+    });
+    const status = async () => (await w.prisma.vacancy_stories.findFirst({ where: { id: row.id } }))!.status;
+    acc.publish_quota_total = 21; // 21 − 5 de folga − 6 agendadas = 10: é o espaço das diárias
+    expect(await t.sched.capacityWait(row, t.settings(), NOW)).toEqual(new Date(NOW.getTime() + 60 * 60_000));
+    expect(await t.sched.capacityWait(row, { ...t.settings(), enabled: false }, NOW)).toBeNull();
+    await t.sched.tick(NOW);
+    expect(await status()).toBe('waiting');
+    acc.publish_quota_total = 22;
+    expect(await t.sched.capacityWait(row, t.settings(), NOW)).toBeNull();
+    await t.sched.tick(NOW);
+    expect(await status()).toBe('new');
+  });
+
   it('retroativo em gotas: 6 vagas fixas prontas → 2 hoje, 2 amanhã, 2 depois de amanhã (V8)', async () => {
     const t = await setup();
     // Como na entrega do gerador: cada story é agendado logo depois de entregue (o pronto conta no dia em que foi criado).

@@ -192,6 +192,9 @@ function cltCapSupport(cap: number, at: Date, now: Date): string {
   return `${done} (o máximo por dia). Vai ao ar ${atLabel(at, now)}, se o prazo para divulgar ainda não tiver terminado.`;
 }
 
+/** Vagas fixas sem limite por dia: só geram com sobra no limite da Meta (as diárias têm prazo de horas e vão antes). */
+const CLT_IG_ROOM_WAIT = 'Esperando espaço no limite de publicações do Instagram: as diárias vão antes. Tentamos de novo sozinhos.';
+
 /** B4: espera pelo limite de publicações da Meta (não pelo limite do dia). */
 function igSupport(at: Date, now: Date, quota = 25): string {
   return `A conta está perto do limite do Instagram (${quota} publicações em 24 h, somando os posts normais). Vai ao ar ${atLabel(at, now)}.`;
@@ -215,9 +218,9 @@ export function displayOf(row: StoryRow, post: StoryPost | null, s: SettingsRow,
   // Porta por fonte: limite, antecedência e textos da diária ou da vaga fixa (CLT: limite próprio, antecedência 0).
   const src = sourceOf(row.source);
   const clt = src.id === 'freela_clt';
-  // Sem limite (diárias): a linha que ainda esperava a vez volta para a fila na próxima rodada do job.
+  // Sem limite: a linha que ainda esperava a vez volta para a fila na próxima rodada do job.
   const cap = src.cap(s);
-  const capText = (at: Date) => (cap === null ? 'O máximo por dia foi retirado: volta para a fila em até 10 minutos.' : clt ? cltCapSupport(cap, at, now) : capSupport(cap, at, now));
+  const capText = (at: Date) => (cap === null ? (clt ? CLT_IG_ROOM_WAIT : 'O máximo por dia foi retirado: volta para a fila em até 10 minutos.') : clt ? cltCapSupport(cap, at, now) : capSupport(cap, at, now));
   const capFull = cap === null ? false : clt ? ctx.cltCapFull : ctx.capFull;
   const paused = (display: 'paused' | 'paused_ready', support: string) => out(display, LABEL[display], support);
   // P7: parado pelo bloqueio de publicação (só enquanto ele está aberto; depois volta à situação normal).

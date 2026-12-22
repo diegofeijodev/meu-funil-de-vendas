@@ -53,7 +53,7 @@ export interface VacancySource {
   forcedTriage(v: SourceItem, s: Pick<TriageSettings, 'min_lead_minutes'>, now: Date): TriageResult;
   /** Interruptor, limite por dia e antecedência deste tipo (a configuração pode faltar: padrões do banco). */
   on(s: Settings | null | undefined): boolean;
-  /** Limite por dia; `null` = sem limite (só as diárias). */
+  /** Limite por dia; `null` = sem limite. */
   cap(s: Settings | null | undefined): number | null;
   lead(s: Settings | null | undefined): number;
   reasons: SourceReasons;
@@ -97,7 +97,7 @@ const CLT: VacancySource = {
   triage: (v, s, now) => cltTriage(v as FreelaFixedJob, s, now),
   forcedTriage: (v, _s, now) => cltForcedTriage(v as FreelaFixedJob, now),
   on: (s) => !!s?.clt_enabled,
-  cap: (s) => s?.clt_daily_cap ?? 2,
+  cap: (s) => (s?.clt_daily_cap === undefined ? 2 : s.clt_daily_cap),
   lead: () => 0,
   reasons: {
     closed: CLT_CLOSED_REASON,

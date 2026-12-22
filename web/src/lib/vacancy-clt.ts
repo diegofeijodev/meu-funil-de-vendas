@@ -7,14 +7,15 @@ import { dmLabel, hhLabel, sinceLabel } from './vacancy-stories';
 export type CltView = {
   enabled: boolean;
   enabled_at: string | null;
-  daily_cap: number;
+  /** `null` = sem limite por dia. */
+  daily_cap: number | null;
   backlog_days: number;
   since: string | null;
   promo_days: number;
   last_poll_at: string | null;
   last_poll_ok_at: string | null;
   last_poll_error: string | null;
-  today: { posted: number; scheduled: number; cap: number };
+  today: { posted: number; scheduled: number; cap: number | null };
   counts: { ready: number; to_approve: number };
   has_brand: boolean;
   qr_available: boolean;
@@ -62,7 +63,9 @@ export function cltStatusLine(c: Pick<CltView, 'enabled'>, autoPublish: boolean)
 /** "Hoje: 1 postado de 2 (o máximo por dia das vagas fixas)". */
 export function cltTodayLine(c: Pick<CltView, 'today'>): string {
   const n = c.today.posted;
-  return `Hoje: ${n === 1 ? '1 postado' : `${n} postados`} de ${c.today.cap} (o máximo por dia das vagas fixas)`;
+  const done = `Hoje: ${n === 1 ? '1 postado' : `${n} postados`}`;
+  if (c.today.cap === null) return `${done} (vagas fixas sem limite por dia)`;
+  return `${done} de ${c.today.cap} (o máximo por dia das vagas fixas)`;
 }
 
 /** Antes da 1ª consulta depois de ligar: "Primeira consulta ao Freela em até 10 minutos.". */
@@ -79,10 +82,12 @@ export function cltSinceLine(c: Pick<CltView, 'enabled_at' | 'since' | 'backlog_
   return `${on} Entram as vagas fixas publicadas desde ${dmLabel(c.since)}.`;
 }
 
+const perDay = (cap: number | null) => (cap === null ? 'sem limite por dia' : `até ${cap} por dia`);
+
 /** Bloco "O que vai entrar" sem números (a API não manda as contagens; UI §4.2). */
 export function cltWhatEnters(c: Pick<CltView, 'backlog_days' | 'daily_cap' | 'promo_days'>): string {
   const backlog = c.backlog_days ? ` e as dos últimos ${c.backlog_days} dias` : '';
-  return `Entram as vagas fixas novas${backlog}, até ${c.daily_cap} por dia. Vaga fixa publicada há mais de ${c.promo_days} dias não vira story. Sem salário também não.`;
+  return `Entram as vagas fixas novas${backlog}, ${perDay(c.daily_cap)}. Vaga fixa publicada há mais de ${c.promo_days} dias não vira story. Sem salário também não.`;
 }
 
 /** Aviso amarelo: consulta das vagas fixas com erro há mais de 30 min (ou nunca deu certo depois de ligar). */
@@ -101,7 +106,7 @@ export function cltEnableText(c: Pick<CltView, 'daily_cap' | 'backlog_days'>, us
   const mode = autoPublish
     ? 'Os stories vão ao ar sozinhos, depois que o sistema confere cargo e salário.'
     : 'Cada story espera sua aprovação antes de ir ao ar.';
-  return `A partir de agora, cada vaga fixa (CLT) nova do Freela vira um story no ${where}, até ${c.daily_cap} por dia.${backlog} Vagas sem salário não entram. ${mode} As diárias não mudam.`;
+  return `A partir de agora, cada vaga fixa (CLT) nova do Freela vira um story no ${where}, ${perDay(c.daily_cap)}.${backlog} Vagas sem salário não entram. ${mode} As diárias não mudam.`;
 }
 
 /** Diálogo "Desligar os stories das vagas fixas?". */
@@ -116,7 +121,8 @@ export function cltDisableText(c: { ready: number; to_approve: number }): string
 }
 
 /** Ajuda do máximo das vagas fixas (UI §4.3), com o limite da Meta. */
-export function cltCapHint(quota = 25): string {
+export function cltCapHint(quota = 25, unlimited = false): string {
+  if (unlimited) return `Todas as vagas fixas abertas viram story, aos poucos. Elas dividem com as diárias o limite de ${quota} publicações do Instagram em 24 h; quando ele aperta, as diárias vão antes, porque o prazo delas é mais curto.`;
   return `Vagas fixas ficam abertas por semanas, então 2 por dia costuma bastar. Elas dividem com as diárias o limite de ${quota} publicações do Instagram e o horário para postar; quando as duas disputam o mesmo horário, a diária vai antes, porque o prazo dela é mais curto.`;
 }
 
@@ -159,8 +165,9 @@ export function cltArrivedEmpty(c: Pick<CltView, 'enabled' | 'enabled_at' | 'las
 /** Resumo dos Ajustes com as vagas fixas ligadas: "Todas as cidades · 8h às 21h · diárias até 15/dia · fixas até 2/dia · OpenAI". */
 export function summaryWithClt(summary: string, dailyCap: number | null, c: Pick<CltView, 'enabled' | 'daily_cap'> | null | undefined): string {
   if (!c?.enabled) return summary;
-  if (dailyCap === null) return summary.replace('sem limite por dia', `diárias sem limite · fixas até ${c.daily_cap}/dia`);
-  return summary.replace(`até ${dailyCap}/dia`, `diárias até ${dailyCap}/dia · fixas até ${c.daily_cap}/dia`);
+  if (dailyCap === null && c.daily_cap === null) return summary;
+  const label = (cap: number | null) => (cap === null ? 'sem limite' : `até ${cap}/dia`);
+  return summary.replace(dailyCap === null ? 'sem limite por dia' : `até ${dailyCap}/dia`, `diárias ${label(dailyCap)} · fixas ${label(c.daily_cap)}`);
 }
 
 const CLT_FIELD_LABELS: Record<string, string> = { funcao: 'cargo', valor: 'salário', cidade: 'cidade', estabelecimento: 'empresa' };

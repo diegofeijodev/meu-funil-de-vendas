@@ -69,11 +69,13 @@ describe('Ajustes das vagas fixas (M18)', () => {
     });
   });
 
-  it('PATCH: clt_daily_cap 1–10 e clt_backlog_days 0/7/14/30 (DTO sem padrão); viewer não muda', async () => {
+  it('PATCH: clt_daily_cap 1–100 ou null e clt_backlog_days 0/7/14/30 (DTO sem padrão); viewer não muda', async () => {
     const t = await setup();
     const dto = (b: object) => validate(plainToInstance(UpdateVacancySettingsDto, b), { whitelist: true, forbidNonWhitelisted: true });
-    expect(await dto({ clt_daily_cap: 11 })).toHaveLength(1);
+    expect(await dto({ clt_daily_cap: 101 })).toHaveLength(1);
     expect(await dto({ clt_daily_cap: 0 })).toHaveLength(1);
+    expect(await dto({ clt_daily_cap: null })).toHaveLength(0);
+    expect((await w.settings.update(OWNER, WS_A, { clt_daily_cap: null })).clt).toMatchObject({ daily_cap: null, today: { cap: null } });
     expect(await dto({ clt_backlog_days: 5 })).toHaveLength(1);
     expect(await dto({ clt_daily_cap: 3, clt_backlog_days: 30 })).toHaveLength(0);
     expect(plainToInstance(UpdateVacancySettingsDto, {}).clt_daily_cap).toBeUndefined();

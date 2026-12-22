@@ -53,14 +53,15 @@ const clt = z
   .object({
     enabled: z.boolean(),
     enabled_at: str,
-    daily_cap: num,
+    /** `null` = sem limite por dia. */
+    daily_cap: num.nullable(),
     backlog_days: num,
     since: str,
     promo_days: num.default(30),
     last_poll_at: str,
     last_poll_ok_at: str,
     last_poll_error: str,
-    today: z.object({ posted: num, scheduled: num, cap: num }).passthrough(),
+    today: z.object({ posted: num, scheduled: num, cap: num.nullable() }).passthrough(),
     counts: z.object({ ready: num, to_approve: num }).passthrough(),
     has_brand: z.boolean().default(true),
     qr_available: z.boolean().default(false),
@@ -195,7 +196,7 @@ export type VacancySettingsPatch = Partial<{
   min_lead_minutes: 60 | 120 | 240 | 360;
   vendor: "openai" | "gemini";
   style_refs_enabled: boolean;
-  clt_daily_cap: number;
+  clt_daily_cap: number | null;
   clt_backlog_days: 0 | 7 | 14 | 30;
 }>;
 

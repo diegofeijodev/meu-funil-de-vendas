@@ -15,6 +15,10 @@ describe('vagas fixas — textos do cartão (UI §4.2)', () => {
     expect(cltStatusLine(base, false)).toBe('Ligado · você aprova cada story antes');
     expect(cltStatusLine(base, true)).toBe('Ligado · posta sozinho depois da conferência');
     expect(cltStatusLine({ enabled: false }, true)).toBe('Desligado. Nenhuma vaga fixa vira story agora.');
+    expect(cltTodayLine({ today: { posted: 3, scheduled: 0, cap: null } })).toBe('Hoje: 3 postados (vagas fixas sem limite por dia)');
+    expect(summaryWithClt('X · sem limite por dia · Y', null, { enabled: true, daily_cap: null })).toBe('X · sem limite por dia · Y');
+    expect(summaryWithClt('X · sem limite por dia · Y', null, { enabled: true, daily_cap: 2 })).toBe('X · diárias sem limite · fixas até 2/dia · Y');
+    expect(summaryWithClt('X · até 5/dia · Y', 5, { enabled: true, daily_cap: null })).toBe('X · diárias até 5/dia · fixas sem limite · Y');
     expect(cltTodayLine(base)).toBe('Hoje: 1 postado de 2 (o máximo por dia das vagas fixas)');
     expect(cltTodayLine({ today: { posted: 0, scheduled: 1, cap: 3 } })).toBe('Hoje: 0 postados de 3 (o máximo por dia das vagas fixas)');
     expect(cltPollLine(base)).toBe('Última consulta: 14h40 (a cada 10 minutos)');
