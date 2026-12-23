@@ -47,7 +47,7 @@ type Props = {
   canManage: boolean;
   onChanged: () => void;
   onOpenTab: (tab: string) => void;
-  /** Abre a conferência "Pronto para ligar" (a mesma do "Ativar na Meta" do cabeçalho). */
+  /** Abre a conferência "Pronto para ligar" (a mesma do "Conferir e ligar" do cabeçalho). */
   onGoLive: () => void;
 };
 type Act = (name: string, fn: () => Promise<PilotRun>, opts?: { ok?: string; focus?: string }) => Promise<void>;

@@ -18,11 +18,15 @@
 // Task 3 (campanhas): a API deve subir com o gateway de IA FALSO que este script levanta na 3099:
 //   AI_GATEWAY_URL=http://127.0.0.1:3099/v1 AI_GATEWAY_API_KEY=fake npm run start:smoke
 // (sem isso a seção de campanhas detecta "IA do app não configurada" e testa o caminho sem IA).
-import { chromium } from '/home/doutor/coding/freela/freela-web-v2/node_modules/playwright/index.mjs';
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+// Playwright: PLAYWRIGHT_PATH (caminho do index.mjs) > o do freela-web-v2 na máquina do dono > o pacote `playwright` instalado globalmente/no projeto.
+const PW_CANDIDATOS = [process.env.PLAYWRIGHT_PATH, '/home/doutor/coding/freela/freela-web-v2/node_modules/playwright/index.mjs'].filter(Boolean);
+let chromium;
+for (const c of PW_CANDIDATOS) { try { ({ chromium } = await import(c)); break; } catch { /* próximo */ } }
+if (!chromium) ({ chromium } = await import('playwright'));
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -844,8 +848,11 @@ try {
   console.log('-- Campanhas, estrategista, aprovações --');
   // `fullDate` (web/src/lib/format.ts) trata 'YYYY-MM-DD' como data local: sai o mesmo dia, em qualquer fuso.
   const fmtData = async (iso) => iso.split('-').reverse().join('/');
-  const d1 = await fmtData('2026-10-05');
-  const d2 = await fmtData('2026-11-05');
+  // Período relativo a hoje (Brasília): com datas fixas a campanha "encerrava" sozinha e o "Publicar na Meta" sumia (só aparece com o período aberto).
+  const isoSp = (dias) => new Date(Date.now() - 3 * 3600_000 + dias * 86400_000).toISOString().slice(0, 10);
+  const sdIso = isoSp(0), edIso = isoSp(31);
+  const d1 = await fmtData(sdIso);
+  const d2 = await fmtData(edIso);
   const marcaNome = `Marca Camp ${Date.now()}`;
   const campNome = `Campanha Check ${Date.now()}`;
   const mrc = (await apiCall('POST', `/v1/workspaces/${wsId}/brands`, { name: marcaNome, segment: 'Bar' })).body;
@@ -871,8 +878,8 @@ try {
   check('wizard: "Continuar" desabilitado sem nome', await continuar.isDisabled());
   await page.fill('#cname', campNome);
   await page.getByRole('button', { name: 'Vendas / Conversão' }).click();
-  await page.fill('#sd', '2026-10-05');
-  await page.fill('#ed', '2026-11-05');
+  await page.fill('#sd', sdIso);
+  await page.fill('#ed', edIso);
   check('wizard: com nome, "Continuar" habilita', await continuar.isEnabled());
   await continuar.click();
   check('wizard: passo 2 — Oferta', await page.locator('#op').isVisible() && await continuar.isDisabled());
@@ -1446,7 +1453,7 @@ try {
     for (const t of ['Mensagem: Almoço rápido e gostoso na semana', 'KPI: Reservas pelo WhatsApp v1', 'Público: Adultos de Valinhos', 'Pilares: Bastidores (60%) · Promoções (40%)', 'CTAs: Venha · Reserve pelo WhatsApp', 'Proibido: barato', `Objetivo: ${OBJETIVO}`, 'Aprovar e gerar posts', 'Editar estratégia', 'Refazer estratégia']) check(`programação: cartão da estratégia mostra "${t}"`, tem(txtEstr, t));
     const estr1 = (await apiCall('GET', `/v1/workspaces/${wsId}/ig-auto-runs`)).body[0];
     check('API: estratégia em "review", objetivo guardado em focus e nenhum post gerado ainda', estr1.strategy_status === 'review' && estr1.focus === OBJETIVO && estr1.status === 'planning' && estr1.filled === 0 && estr1.counts.total === 0 && estr1.strategy?.kpi_principal === 'Reservas pelo WhatsApp v1', JSON.stringify([estr1.strategy_status, estr1.filled, estr1.counts]));
-    check('API: o prompt da estratégia partiu do objetivo digitado, da marca e dos dias reais', fakeAi.prompts.some((x) => x.name === 'ig_run_strategy' && x.prompt.includes(OBJETIVO) && x.prompt.includes('DNA DA MARCA') && /- \w+-feira, \d{2}\/\d{2}\/\d{4}|- (sábado|domingo), \d{2}\/\d{2}\/\d{4}/.test(x.prompt) && x.prompt.includes('Coerência com a data')));
+    check('API: o prompt da estratégia partiu do objetivo digitado, da marca e dos dias reais', fakeAi.prompts.some((x) => x.name === 'ig_run_strategy' && x.prompt.includes(OBJETIVO) && x.prompt.includes('DNA DA MARCA') && /- \p{L}+-feira, \d{2}\/\d{2}\/\d{4}|- (sábado|domingo), \d{2}\/\d{2}\/\d{4}/u.test(x.prompt) && x.prompt.includes('Coerência com a data')));
     // Refazer descarta e gera outra (v2)
     await page.getByRole('button', { name: 'Refazer estratégia' }).click();
     await page.getByText('Pedindo uma nova estratégia…').waitFor({ timeout: 15000 });
@@ -1878,15 +1885,19 @@ try {
   await page.goto(`${BASE}/campaigns/${campMetaId}`);
   await page.getByRole('button', { name: 'Publicar na Meta' }).waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: 'Publicar na Meta' }).click();
-  await page.getByText('Campanha criada na Meta, pausada. Clique em Ativar na Meta quando quiser veicular.').waitFor({ timeout: 60000 });
+  await page.getByText('Campanha criada na Meta, pausada. Clique em Conferir e ligar quando quiser veicular.').waitFor({ timeout: 60000 });
   const txtPub = await corpo();
   check('publicar: passos mostram campanha, conjunto e anúncio criados (pausados)', tem(txtPub, 'Campanha criada (pausada)') && tem(txtPub, 'Conjunto "Conjunto 1" criado (pausado)') && tem(txtPub, 'Anúncio "Criativo Meta Check" criado (pausado)'), txtPub.slice(0, 300));
   const logPub = await graphLog();
   check('API: campanha com ids da Meta, PAUSED, job done e auditoria campaign.published', igPsql(`SELECT meta_campaign_id||','||meta_delivery_status||','||(SELECT status FROM publishing_jobs WHERE campaign_id='${campMetaId}' LIMIT 1)||','||(SELECT count(*) FROM activity_logs WHERE workspace_id='${wsId}' AND action='campaign.published' AND metadata->>'campaign_id'='${campMetaId}') FROM campaigns WHERE id='${campMetaId}'`) === '7100001,PAUSED,done,1');
   check('Graph: tudo criado PAUSADO e a imagem do criativo foi enviada (baixada pela API)', logPub.filter((x) => x.method === 'POST' && /\/(campaigns|adsets|ads)$/.test(x.path)).every((x) => x.params.status === 'PAUSED') && logPub.some((x) => x.path.endsWith('/adimages')));
-  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Ativar na Meta') && !b.disabled));
-  await page.getByRole('button', { name: 'Ativar na Meta' }).dispatchEvent('click');
-  await page.getByText('Campanha ativada na Meta.').waitFor({ timeout: 30000 });
+  // Desde 30/10 (conferência "Pronto para ligar") o cabeçalho tem "Conferir e ligar", que abre "Conferir antes de ligar" com o botão "Ligar anúncio: R$ … por dia".
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Conferir e ligar') && !b.disabled));
+  await page.getByRole('button', { name: 'Conferir e ligar' }).dispatchEvent('click');
+  const dlgLigar = page.getByRole('dialog');
+  await dlgLigar.getByText('Conferir antes de ligar').waitFor({ timeout: 15000 });
+  await dlgLigar.getByRole('button', { name: /^Ligar anúncio: R\$/ }).click();
+  await page.getByText('Anúncio ligado. A Meta pode levar algumas horas para começar a mostrar.', { exact: false }).first().waitFor({ timeout: 30000 });
   check('API: ativada (delivery ACTIVE, status active)', igPsql(`SELECT meta_delivery_status||','||status FROM campaigns WHERE id='${campMetaId}'`) === 'ACTIVE,active');
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Pausar na Meta') && !b.disabled));
   await page.getByRole('button', { name: 'Pausar na Meta' }).dispatchEvent('click');

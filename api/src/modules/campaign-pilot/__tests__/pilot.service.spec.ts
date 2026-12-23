@@ -57,6 +57,11 @@ async function planned(w: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('PilotService', () => {
+  // O cenário mora em out–nov/2026 (campanha 30/10–28/11, T0 = 30/10): o relógio fica parado em T0, senão os testes de estimativa e
+  // aprovação começam a falhar sozinhos quando a data real passa do fim da campanha ("A data final ... não pode estar no passado").
+  beforeAll(() => { jest.useFakeTimers({ now: T0, doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }); });
+  afterAll(() => { jest.useRealTimers(); });
+
   it('criar: nasce em planning, chuta o runner; mesma chave = mesma execução; outra ativa = 409', async () => {
     const w = await setup();
     const a = await w.svc.create(OWNER, WS_A, w.campaign.id, KEY);

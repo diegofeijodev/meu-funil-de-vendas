@@ -58,7 +58,7 @@ export const GUIDES: Record<
       "Confira o plano no topo da campanha e toque em Aprovar e começar. É uma vez só.",
       "Ele faz os textos, programa o Instagram (você aprova cada post, se escolheu assim) e cria as artes e o vídeo, uma peça a cada 5 minutos.",
       "Se algo precisar de você, aparece em Precisa de você, com o botão para resolver.",
-      "Para anunciar: aprove as artes na aba Criativos, toque em Solicitar aprovação (o dono ou um admin aprova em Approvals) e depois em Publicar na Meta. O anúncio é montado desligado; para gastar, toque em Ativar na Meta.",
+      "Para anunciar: aprove as artes na aba Criativos, toque em Solicitar aprovação (o dono ou um admin aprova em Approvals) e depois em Publicar na Meta. O anúncio é montado desligado; para gastar, toque em Conferir e ligar.",
     ],
     references: [{ label: "Central de ajuda da Meta para anunciantes", url: "https://www.facebook.com/business/help" }],
   },

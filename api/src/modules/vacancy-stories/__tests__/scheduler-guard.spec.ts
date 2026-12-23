@@ -76,6 +76,11 @@ async function setup(o: { settings?: Record<string, unknown>; ig?: boolean } = {
   return { s, sched, generator, clock, settings, rowOf, jobsOf, pending, delivered, job };
 }
 
+// O cenário mora em 29/10/2026 (NOW) com vagas de 30–31/10: "Publicar agora" e a fila usam o relógio real, então ele fica parado
+// em NOW — senão os testes começam a falhar sozinhos quando a data real passa do início das vagas ("A vaga começou antes de ir ao ar").
+beforeAll(() => { jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }); });
+afterAll(() => { jest.useRealTimers(); });
+
 describe('VacancySchedulerService — horário livre, limite do dia e agenda', () => {
   it('modo sozinho: entregue às 10h → job em agora+1 min; o 2º story vai 15 min depois do 1º', async () => {
     const t = await setup();
