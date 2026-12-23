@@ -34,11 +34,9 @@ describe('vacancy-text', () => {
     expect(cleanFunction('x'.repeat(41), 'auxiliar-de-cozinha')).toBe('Auxiliar de cozinha');
     expect(cleanFunction(null, 'monitor-infantil')).toBe('Monitor infantil');
   });
-  it('estabelecimento: sai com CPF/CNPJ, razão social, teste, nulo; caixa alta vira título com siglas', () => {
+  it('estabelecimento: sai com CPF/CNPJ, teste, nulo; caixa alta vira título com siglas', () => {
     expect(cleanEstablishment('GENILSON FERREIRA DA SILVA 26385530850')).toBeNull();
     expect(cleanEstablishment('Bar 12.345.678/0001-90')).toBeNull();
-    expect(cleanEstablishment('KNK ALIMENTACAO LTDA')).toBeNull();
-    expect(cleanEstablishment('Padaria S/A')).toBeNull();
     expect(cleanEstablishment('Enzo teste fernandes')).toBeNull();
     expect(cleanEstablishment(null)).toBeNull();
     // pessoa física: MEI (raiz do CNPJ + nome) e CPF mascarado nunca vão para a arte
@@ -48,6 +46,25 @@ describe('vacancy-text', () => {
     expect(cleanEstablishment('Boteco 1929')).toBe('Boteco 1929');
     expect(cleanEstablishment('COCO BAMBU CAMPINAS SHOPPING')).toBe('Coco Bambu Campinas Shopping');
     expect(cleanEstablishment('BAR DO ZE BBQ')).toBe('Bar do Ze BBQ');
+  });
+  it('estabelecimento: razão social perde só o sufixo societário (nomes reais da vitrine)', () => {
+    expect(cleanEstablishment('AGUE KAZU LTDA')).toBe('Ague Kazu');
+    expect(cleanEstablishment('KNK ALIMENTACAO LTDA')).toBe('KNK Alimentacao');
+    expect(cleanEstablishment('CBJK COMERCIO DE ALIMENTOS LTDA.')).toBe('Cbjk Comercio de Alimentos');
+    expect(cleanEstablishment('GRAO RIO PRETO Ltda me')).toBe('Grao Rio Preto');
+    expect(cleanEstablishment('Bar do Zé Ltda - ME')).toBe('Bar do Zé');
+    expect(cleanEstablishment('Padaria Pão, EIRELI')).toBe('Padaria Pão');
+    expect(cleanEstablishment('Padaria S/A')).toBe('Padaria');
+    expect(cleanEstablishment('Padaria S.A.')).toBe('Padaria');
+    // sufixo só no fim, como palavra inteira
+    expect(cleanEstablishment('Me.jardianagem')).toBe('Me.jardianagem');
+    expect(cleanEstablishment('Café do Mesmo')).toBe('Café do Mesmo');
+    // nada além do sufixo; e tirar o sufixo não libera documento nem teste
+    expect(cleanEstablishment('LTDA')).toBeNull();
+    expect(cleanEstablishment('LTDA ME')).toBeNull();
+    expect(cleanEstablishment('66.699.088 DENNER BISMARCK LTDA')).toBeNull();
+    expect(cleanEstablishment('PALOMA GONZAGA ***52562*** ME')).toBeNull();
+    expect(cleanEstablishment('Enzo teste fernandes ltda')).toBeNull();
   });
   it('datas em Brasília, sem ano, horas cheias sem minutos', () => {
     expect(formatWhen('2026-10-29T14:30:00Z', '2026-10-30T00:00:00Z')).toEqual({ data: 'Qui, 29/10', horario: '11h30 às 21h' });

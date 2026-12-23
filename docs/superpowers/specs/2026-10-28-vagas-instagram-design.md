@@ -113,8 +113,8 @@ modelo, sem ninguém abrir o Canva.
    - **Função:** `title` sem telefone, e-mail e URL, até 40 caracteres; vazio ou longo demais → nome derivado do `serviceType`
      (`lavagem-de-loucas` → "Lavagem de louças" via catálogo/mapa; senão hífen → espaço).
    - **Estabelecimento** — o cartão **sai da arte** quando: nome nulo ou de teste; havia CPF/CNPJ (11 ou 14 dígitos, com ou sem
-     pontuação); termina em sufixo societário (LTDA, ME, EPP, EIRELI, S.A., S/A — é razão social, que o freelancer não reconhece e que
-     viraria "Knk Alimentacao"). Nos demais, MAIÚSCULAS viram "Título", siglas de até 3 letras continuam maiúsculas
+     pontuação). Sufixo societário no fim (LTDA, ME, EPP, EIRELI, S.A., S/A) é cortado e o resto do nome aparece ("AGUE KAZU LTDA" →
+     "Ague Kazu"; mudança de 23/12/2026: antes o cartão saía da arte). Nos demais, MAIÚSCULAS viram "Título", siglas de até 3 letras continuam maiúsculas
      ("COCO BAMBU CAMPINAS SHOPPING" → "Coco Bambu Campinas Shopping").
    - **Datas** em `America/Sao_Paulo`, tiradas de `startTime`/`endTime` (instantes UTC): `startTime 2026-10-29T14:30Z` →
      "Qua, 29/10 · 11h30 às 21h". Dia da semana + data, sem ano, nunca "hoje/amanhã". Horas cheias sem minutos ("18h").

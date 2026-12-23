@@ -321,7 +321,7 @@ Ficam **fora de propósito:** `contactEmail`, `contactPhone`, `applicationInstru
   - `*`;
   - mais de 80 caracteres.
 
-  O sufixo societário (LTDA) é mantido, porque o site mostra o nome. O Meu Funil tira o cartão nesses casos (`cleanEstablishment`).
+  O sufixo societário (LTDA) é mantido, porque o site mostra o nome. O Meu Funil corta só o sufixo (`cleanEstablishment`; mudança de 23/12/2026).
   **Limitação conhecida (igual à I2):** nome de pessoa física sem dígito não é detectável pelo texto.
 - **Título e cargo.** `title` com `CONTACT_LIKE` vira o `role`. `role` com `CONTACT_LIKE` faz a vaga **não** sair da lista (não há o que
   mostrar).
